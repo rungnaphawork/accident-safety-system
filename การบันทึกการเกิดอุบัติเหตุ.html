@@ -1,0 +1,2315 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ACCIDENT - ระบบจัดการและเก็บสถิติอุบัติเหตุประจำปี (จป.)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Google Fonts: Prompt & Sarabun -->
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Prompt', 'Sarabun', sans-serif;
+            background-color: #f4f7fa;
+            color: #1e293b;
+        }
+        /* Custom Scrollbar */
+        .table-container::-webkit-scrollbar {
+            height: 8px;
+            width: 8px;
+        }
+        .table-container::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 4px;
+        }
+        .table-container::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        .table-container::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* Print Styles for Annual Award Announcement */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #print-area, #print-area * {
+                visibility: visible;
+            }
+            #print-area {
+                position: fixed;
+                left: 0;
+                top: 0;
+                width: 100%;
+                background: white !important;
+                padding: 24px !important;
+                box-shadow: none !important;
+                border: none !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="flex h-screen overflow-hidden">
+
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/50 z-20 hidden lg:hidden transition-opacity"></div>
+
+    <!-- Left Dark Navy Sidebar (#172544) -->
+    <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-30 w-64 bg-[#172544] text-slate-200 flex flex-col transition-transform duration-300 transform -translate-x-full lg:translate-x-0 shadow-xl shrink-0">
+        <!-- Brand Logo -->
+        <div class="p-6 border-b border-slate-700/70 flex items-center justify-between">
+            <div>
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-lg bg-blue-600 flex items-center justify-center text-white font-bold shadow-md">
+                        <i class="fa-solid fa-shield-halved text-base"></i>
+                    </div>
+                    <span class="text-xl font-bold tracking-wider text-white">ACCIDENT</span>
+                </div>
+                <p class="text-[10px] tracking-widest text-slate-400 uppercase mt-1.5">ACCIDENT SAFETY MANAGEMENT</p>
+            </div>
+            <button onclick="toggleSidebar()" class="lg:hidden text-slate-400 hover:text-white p-1">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <!-- Navigation Menu (4 Main Pages) -->
+        <nav class="flex-1 px-3 py-5 space-y-1.5 overflow-y-auto">
+            <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium bg-[#27385c] text-white shadow-sm transition-all">
+                <i class="fa-solid fa-table-columns w-5 text-center text-blue-400"></i>
+                <span>ภาพรวม Dashboard</span>
+            </button>
+            <button onclick="switchTab('records')" id="nav-records" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800/80 hover:text-white transition-all">
+                <i class="fa-solid fa-clipboard-list w-5 text-center text-slate-400"></i>
+                <span>บันทึกอุบัติเหตุ</span>
+            </button>
+            <button onclick="switchTab('ranking')" id="nav-ranking" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800/80 hover:text-white transition-all">
+                <i class="fa-solid fa-trophy w-5 text-center text-amber-400"></i>
+                <span>จัดอันดับประจำปี</span>
+            </button>
+            <button onclick="switchTab('settings')" id="nav-settings" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800/80 hover:text-white transition-all">
+                <i class="fa-solid fa-gear w-5 text-center text-slate-400"></i>
+                <span>ตั้งค่าระบบ</span>
+            </button>
+        </nav>
+
+        <!-- Sidebar Footer -->
+        <div class="p-4 border-t border-slate-700/70 bg-slate-900/40 space-y-2">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-full bg-blue-900/80 border border-blue-500/40 flex items-center justify-center text-blue-300 font-bold text-xs shrink-0">
+                    จป.
+                </div>
+                <div class="overflow-hidden">
+                    <p class="text-xs font-semibold text-white truncate">เจ้าหน้าที่ความปลอดภัยฯ</p>
+                    <p id="sidebar-storage-mode" class="text-[10px] text-emerald-400 truncate">โหมดบันทึกอัตโนมัติพร้อมใช้งาน</p>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+        
+        <!-- Top Header Bar -->
+        <header class="bg-white border-b border-slate-200 px-4 sm:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-xs z-10">
+            <div class="flex items-center gap-3">
+                <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100">
+                    <i class="fa-solid fa-bars text-lg"></i>
+                </button>
+                <div>
+                    <p class="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">ACCIDENT & SAFETY MANAGEMENT</p>
+                    <h1 id="header-title" class="text-lg sm:text-xl font-bold text-slate-800">ภาพรวมความปลอดภัย</h1>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Year Selector -->
+                <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5">
+                    <label for="global-year-select" class="text-xs font-medium text-slate-500 hidden sm:inline">ปี พ.ศ.:</label>
+                    <select id="global-year-select" onchange="handleYearChange(this.value)" class="bg-transparent text-sm font-bold text-slate-800 focus:outline-none cursor-pointer">
+                        <!-- Populated dynamically -->
+                    </select>
+                </div>
+
+                <!-- Save & Sync Status Badge -->
+                <div id="save-status-badge" class="flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-lg border border-emerald-200 transition-all">
+                    <i id="save-status-icon" class="fa-solid fa-circle-check text-emerald-600"></i>
+                    <span id="save-status-text">บันทึกข้อมูลแล้ว</span>
+                </div>
+
+                <!-- Refresh Data Button -->
+                <button onclick="refreshAllData()" title="รีเฟรชข้อมูล" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium px-3 py-2 rounded-lg transition-colors flex items-center gap-1.5">
+                    <i id="header-refresh-icon" class="fa-solid fa-rotate-right text-blue-600"></i>
+                    <span class="hidden sm:inline">รีเฟรชข้อมูล</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Scrollable Main Workspace -->
+        <main class="flex-1 overflow-y-auto p-4 sm:p-8 space-y-6">
+
+            <!-- Toast Notification -->
+            <div id="toast-message" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 bg-slate-800 text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-3 text-sm">
+                <i id="toast-icon" class="fa-solid fa-circle-check text-emerald-400"></i>
+                <span id="toast-text">บันทึกข้อมูลเรียบร้อยแล้ว</span>
+            </div>
+
+            <!-- ========================================== -->
+            <!-- SECTION 1: DASHBOARD                       -->
+            <!-- ========================================== -->
+            <section id="view-dashboard" class="space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-xl sm:text-2xl font-bold text-slate-800">Safety Dashboard <span id="dash-year-label" class="text-blue-600">ประจำปี 2569</span></h2>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">สรุปภาพรวมสถิติอุบัติเหตุจากการทำงานและการผ่านเกณฑ์ความปลอดภัยประจำปี</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="openRecordModal()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-lg shadow-sm flex items-center gap-2 transition-colors">
+                            <i class="fa-solid fa-plus"></i>
+                            <span>บันทึกเหตุการณ์ใหม่</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 4 KPI Summary Cards -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+                    <!-- Card 1: Total Accidents -->
+                    <div class="bg-white rounded-xl p-6 border border-slate-200/80 shadow-xs hover:shadow-md transition-shadow">
+                        <div class="flex items-center justify-between">
+                            <p class="text-xs sm:text-sm font-medium text-slate-500">อุบัติเหตุทั้งหมด</p>
+                            <div class="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                                <i class="fa-solid fa-triangle-exclamation"></i>
+                            </div>
+                        </div>
+                        <p id="kpi-total-accidents" class="text-3xl font-bold text-slate-800 mt-3">0</p>
+                        <p class="text-xs text-slate-400 mt-1">เหตุการณ์</p>
+                    </div>
+
+                    <!-- Card 2: Sent to Hospital -->
+                    <div class="bg-white rounded-xl p-6 border border-slate-200/80 shadow-xs hover:shadow-md transition-shadow">
+                        <div class="flex items-center justify-between">
+                            <p class="text-xs sm:text-sm font-medium text-slate-500">นำส่งโรงพยาบาล</p>
+                            <div class="w-9 h-9 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+                                <i class="fa-solid fa-truck-medical"></i>
+                            </div>
+                        </div>
+                        <p id="kpi-hospital" class="text-3xl font-bold text-slate-800 mt-3">0</p>
+                        <p class="text-xs text-slate-400 mt-1">คน</p>
+                    </div>
+
+                    <!-- Card 3: Lost Work > 3 Days (Counted in ครั้ง) -->
+                    <div class="bg-white rounded-xl p-6 border border-slate-200/80 shadow-xs hover:shadow-md transition-shadow">
+                        <div class="flex items-center justify-between">
+                            <p class="text-xs sm:text-sm font-medium text-slate-500">หยุดงานเกิน 3 วัน</p>
+                            <div class="w-9 h-9 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+                                <i class="fa-solid fa-bed-pulse"></i>
+                            </div>
+                        </div>
+                        <p id="kpi-over3-cases" class="text-3xl font-bold text-rose-600 mt-3">0</p>
+                        <p class="text-xs text-slate-400 mt-1">ครั้ง (เกณฑ์ตัดสิทธิ์รางวัล)</p>
+                    </div>
+
+                    <!-- Card 4: Total Lost-Time Incidents (Counted in ครั้ง) -->
+                    <div class="bg-white rounded-xl p-6 border border-slate-200/80 shadow-xs hover:shadow-md transition-shadow">
+                        <div class="flex items-center justify-between">
+                            <p class="text-xs sm:text-sm font-medium text-slate-500">วันหยุดงานรวม</p>
+                            <div class="w-9 h-9 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                                <i class="fa-solid fa-calendar-xmark"></i>
+                            </div>
+                        </div>
+                        <p id="kpi-total-lost-cases" class="text-3xl font-bold text-slate-800 mt-3">0</p>
+                        <p class="text-xs text-slate-400 mt-1">ครั้ง (เกิน 3 วัน + ไม่เกิน 3 วัน)</p>
+                    </div>
+                </div>
+
+                <!-- Charts Grid: Monthly Bar Chart + Department Doughnut Chart -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Monthly Bar Chart -->
+                    <div class="bg-white rounded-xl p-6 border border-slate-200/80 shadow-xs">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h3 class="text-base font-bold text-slate-800">สถิติอุบัติเหตุรายเดือน</h3>
+                                <p class="text-xs text-slate-400">จำนวนเหตุการณ์รายเดือน (ม.ค. - ธ.ค.)</p>
+                            </div>
+                            <span class="text-xs font-medium text-blue-600 bg-blue-50 px-2.5 py-1 rounded-md">กราฟแท่ง</span>
+                        </div>
+                        <div class="relative h-64 w-full">
+                            <canvas id="monthlyChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Department Doughnut Chart -->
+                    <div class="bg-white rounded-xl p-6 border border-slate-200/80 shadow-xs">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h3 class="text-base font-bold text-slate-800">สถิติแยกตามแผนก</h3>
+                                <p class="text-xs text-slate-400">สัดส่วนและเปอร์เซ็นต์การเกิดอุบัติเหตุแยกตามแผนก</p>
+                            </div>
+                            <span class="text-xs font-medium text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-md">กราฟวงกลม</span>
+                        </div>
+                        <div class="relative h-64 w-full flex items-center justify-center">
+                            <canvas id="departmentChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Zero Lost-Time (> 3 Days) Award Highlight Box -->
+                <div class="bg-gradient-to-r from-[#172544] to-slate-900 rounded-xl p-6 text-white shadow-md border border-slate-700">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-700">
+                        <div class="flex items-center gap-3">
+                            <div class="w-11 h-11 rounded-xl bg-amber-500/20 border border-amber-400/30 text-amber-400 flex items-center justify-center text-xl">
+                                <i class="fa-solid fa-award"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-base sm:text-lg font-bold text-white">แผนกที่ผ่านเกณฑ์รางวัล Zero Lost-Time (&gt; 3 วัน)</h3>
+                                <p class="text-xs text-slate-300">รายชื่อแผนกที่ไม่เกิดอุบัติเหตุถึงขั้นหยุดงานเกิน 3 วัน ประจำปี <span id="highlight-year">2569</span></p>
+                            </div>
+                        </div>
+                        <button onclick="switchTab('ranking')" class="self-start md:self-auto bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold text-xs px-4 py-2.5 rounded-lg transition-colors flex items-center gap-2">
+                            <span>ดูการจัดอันดับทั้งหมด</span>
+                            <i class="fa-solid fa-arrow-right"></i>
+                        </button>
+                    </div>
+                    <div id="dashboard-award-highlights" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-4">
+                        <!-- Highlight Cards injected via JS -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- SECTION 2: ACCIDENT RECORDS TABLE          -->
+            <!-- ========================================== -->
+            <section id="view-records" class="hidden space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-xl sm:text-2xl font-bold text-slate-800">บันทึกอุบัติเหตุประจำปี <span id="records-year-label" class="text-blue-600">2569</span></h2>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">ตารางเก็บสถิติการเกิดอุบัติเหตุและทรัพย์สินเสียหายตามแบบฟอร์มมาตรฐาน จป.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="exportToCSV()" class="bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs sm:text-sm font-medium px-4 py-2.5 rounded-lg shadow-xs flex items-center gap-2 transition-colors">
+                            <i class="fa-solid fa-file-csv text-emerald-600 text-base"></i>
+                            <span>Export CSV</span>
+                        </button>
+                        <button onclick="openRecordModal()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-lg shadow-sm flex items-center gap-2 transition-colors">
+                            <i class="fa-solid fa-plus"></i>
+                            <span>+ บันทึกเหตุการณ์ใหม่</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Search & Filters -->
+                <div class="bg-white p-4 rounded-xl border border-slate-200/80 shadow-xs grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">กรองตามเดือน</label>
+                        <select id="filter-month" onchange="renderRecordsTable()" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-700 focus:outline-none focus:border-blue-500">
+                            <option value="ALL">ทุกเดือน (ม.ค. - ธ.ค.)</option>
+                            <option value="มกราคม">มกราคม</option>
+                            <option value="กุมภาพันธ์">กุมภาพันธ์</option>
+                            <option value="มีนาคม">มีนาคม</option>
+                            <option value="เมษายน">เมษายน</option>
+                            <option value="พฤษภาคม">พฤษภาคม</option>
+                            <option value="มิถุนายน">มิถุนายน</option>
+                            <option value="กรกฎาคม">กรกฎาคม</option>
+                            <option value="สิงหาคม">สิงหาคม</option>
+                            <option value="กันยายน">กันยายน</option>
+                            <option value="ตุลาคม">ตุลาคม</option>
+                            <option value="พฤศจิกายน">พฤศจิกายน</option>
+                            <option value="ธันวาคม">ธันวาคม</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">กรองตามแผนก</label>
+                        <select id="filter-dept" onchange="renderRecordsTable()" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-700 focus:outline-none focus:border-blue-500">
+                            <option value="ALL">ทุกแผนก</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">ค้นหาสถานที่ / ลักษณะเหตุการณ์</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-sm"></i>
+                            <input type="text" id="filter-search" oninput="renderRecordsTable()" placeholder="พิมพ์คำค้นหา..." class="w-full bg-slate-50 border border-slate-200 rounded-lg pl-9 pr-3 py-2 text-sm text-slate-700 focus:outline-none focus:border-blue-500">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2-Tier Header Table matching JOR-POR Form -->
+                <div class="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+                    <div class="table-container overflow-x-auto">
+                        <table class="w-full border-collapse text-xs sm:text-sm text-left">
+                            <thead>
+                                <!-- Top Group Header -->
+                                <tr class="bg-[#dce6f1] text-slate-800 font-bold border-b border-slate-300 text-center">
+                                    <th rowspan="3" class="border-r border-slate-300 px-3 py-2.5 min-w-[95px]">เดือน</th>
+                                    <th colspan="12" class="border-r border-slate-300 px-3 py-2 text-sm">จำนวนลูกจ้างที่ประสบอันตรายจากการทำงานและทรัพย์สินเสียหาย</th>
+                                    <th rowspan="3" class="px-3 py-2.5 min-w-[90px]">จัดการ</th>
+                                </tr>
+                                <!-- Second Tier Sub-Headers -->
+                                <tr class="bg-[#e8eff7] text-slate-800 font-semibold border-b border-slate-300 text-center">
+                                    <th rowspan="2" class="border-r border-slate-300 px-3 py-2 min-w-[140px]">แผนก</th>
+                                    <th rowspan="2" class="border-r border-slate-300 px-2 py-2 min-w-[85px]">นำส่ง<br>โรงพยาบาล</th>
+                                    <th rowspan="2" class="border-r border-slate-300 px-2 py-2 min-w-[85px]">ปฐมพยาบาล<br>เบื้องต้น</th>
+                                    <th rowspan="2" class="border-r border-slate-300 px-2 py-2 min-w-[85px]">ทรัพย์สิน<br>เสียหาย</th>
+                                    <th rowspan="2" class="border-r border-slate-300 px-2 py-2 min-w-[85px]">สูญเสีย<br>อวัยวะ<br>บางส่วน</th>
+                                    <th colspan="3" class="border-r border-slate-300 px-2 py-1.5">จำนวนวันที่หยุดงาน (นับเป็นจำนวนครั้ง)</th>
+                                    <th rowspan="2" class="border-r border-slate-300 px-3 py-2 min-w-[115px]">วัน / เดือน / ปี<br>ที่เกิดอุบัติเหตุ</th>
+                                    <th rowspan="2" class="border-r border-slate-300 px-3 py-2 min-w-[160px]">พื้นที่ / สถานที่เกิด<br>อุบัติเหตุ</th>
+                                    <th rowspan="2" class="border-r border-slate-300 px-3 py-2 min-w-[190px]">ลักษณะการ<br>เกิดอุบัติเหตุ</th>
+                                    <th rowspan="2" class="border-r border-slate-300 px-3 py-2 min-w-[190px]">สรุป<br>ผลการเกิดอุบัติเหตุ</th>
+                                </tr>
+                                <!-- Third Tier (Lost Work Sub-columns counted as 1 case per event) -->
+                                <tr class="bg-[#f1f5f9] text-slate-700 font-semibold border-b border-slate-300 text-center text-xs">
+                                    <th class="border-r border-slate-300 px-2 py-1.5 min-w-[85px] text-rose-700">หยุดงาน<br>เกิน 3 วัน</th>
+                                    <th class="border-r border-slate-300 px-2 py-1.5 min-w-[85px] text-amber-700">หยุดงาน<br>ไม่เกิน 3 วัน</th>
+                                    <th class="border-r border-slate-300 px-2 py-1.5 min-w-[80px] text-emerald-700">ไม่หยุด<br>งาน</th>
+                                </tr>
+                            </thead>
+                            <tbody id="records-table-body" class="divide-y divide-slate-200 text-slate-700">
+                                <!-- Rows injected via JS -->
+                            </tbody>
+                            <tfoot id="records-table-foot" class="bg-slate-100 font-bold text-slate-800 border-t-2 border-slate-300">
+                                <!-- Summary Total Row injected via JS -->
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- SECTION 3: ANNUAL RANKING & AWARDS         -->
+            <!-- ========================================== -->
+            <section id="view-ranking" class="hidden space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-xl sm:text-2xl font-bold text-slate-800">จัดอันดับความปลอดภัยประจำปี <span id="ranking-year-label" class="text-blue-600">2569</span></h2>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">เกณฑ์หลักการมอบรางวัล: ไม่เกิดอุบัติเหตุถึงขั้นหยุดงานเกิน 3 วัน (Zero Lost-Time &gt; 3 Days)</p>
+                    </div>
+                    <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-lg shadow-sm flex items-center gap-2 transition-colors">
+                        <i class="fa-solid fa-print"></i>
+                        <span>พิมพ์ประกาศผลรางวัล</span>
+                    </button>
+                </div>
+
+                <!-- Award Criteria Legend Cards -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-start gap-3">
+                        <div class="w-10 h-10 rounded-full bg-amber-400 text-white flex items-center justify-center shrink-0 shadow-xs">
+                            <i class="fa-solid fa-crown"></i>
+                        </div>
+                        <div>
+                            <h4 id="card-gold-label" class="font-bold text-amber-900 text-sm">Gold Safety Award</h4>
+                            <p class="text-xs text-amber-800 mt-1">อุบัติเหตุ = 0 ครั้ง และหยุดงานเกิน 3 วัน = 0 ครั้ง ตลอดทั้งปี</p>
+                        </div>
+                    </div>
+                    <div class="bg-slate-100 border border-slate-300 rounded-xl p-4 flex items-start gap-3">
+                        <div class="w-10 h-10 rounded-full bg-slate-500 text-white flex items-center justify-center shrink-0 shadow-xs">
+                            <i class="fa-solid fa-medal"></i>
+                        </div>
+                        <div>
+                            <h4 id="card-silver-label" class="font-bold text-slate-800 text-sm">Silver Safety Award</h4>
+                            <p class="text-xs text-slate-600 mt-1">หยุดงานเกิน 3 วัน = 0 ครั้ง (แต่มีเหตุเล็กน้อย/ปฐมพยาบาล)</p>
+                        </div>
+                    </div>
+                    <div class="bg-rose-50 border border-rose-200 rounded-xl p-4 flex items-start gap-3">
+                        <div class="w-10 h-10 rounded-full bg-rose-500 text-white flex items-center justify-center shrink-0 shadow-xs">
+                            <i class="fa-solid fa-circle-xmark"></i>
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-rose-900 text-sm">ไม่ผ่านเกณฑ์รางวัล</h4>
+                            <p class="text-xs text-rose-800 mt-1">เกิดอุบัติเหตุถึงขั้นหยุดงานเกิน 3 วัน (&ge; 1 ครั้ง) ในปีที่ประเมิน</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Printable Award Certificate / Table Area -->
+                <div id="print-area" class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-6">
+                    <div class="text-center border-b border-slate-200 pb-4">
+                        <span class="inline-block px-3 py-1 bg-blue-50 text-blue-700 text-xs font-bold rounded-full mb-2">ANNUAL SAFETY AWARD RECOGNITION</span>
+                        <h3 id="print-award-header" class="text-lg sm:text-xl font-bold text-slate-800">ประกาศผลการจัดอันดับความปลอดภัยและรางวัลประจำปี พ.ศ. 2569</h3>
+                        <p class="text-xs text-slate-500 mt-1">เกณฑ์พิจารณา: แผนกที่ไม่เกิดอุบัติเหตุจากการทำงานถึงขั้นหยุดงานเกิน 3 วัน</p>
+                    </div>
+
+                    <!-- Top 3 Podium -->
+                    <div id="podium-container" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <!-- Top 3 cards injected via JS -->
+                    </div>
+
+                    <!-- Full Ranking Table -->
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs sm:text-sm text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-800 text-white text-xs uppercase">
+                                    <th class="px-4 py-3 rounded-tl-lg text-center w-16">อันดับ</th>
+                                    <th class="px-4 py-3">ชื่อแผนก / หน่วยงาน</th>
+                                    <th class="px-4 py-3 text-center">หยุดงานเกิน 3 วัน (ครั้ง)</th>
+                                    <th class="px-4 py-3 text-center">วันหยุดงานรวม (ครั้ง)</th>
+                                    <th class="px-4 py-3 text-center">อุบัติเหตุทั้งหมด (ครั้ง)</th>
+                                    <th class="px-4 py-3 rounded-tr-lg text-center">ประเภทรางวัล / สถานะ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="ranking-table-body" class="divide-y divide-slate-200">
+                                <!-- Ranking rows injected via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- SECTION 4: SYSTEM SETTINGS                 -->
+            <!-- ========================================== -->
+            <section id="view-settings" class="hidden space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-xl sm:text-2xl font-bold text-slate-800">ตั้งค่าระบบ</h2>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">จัดการปี พ.ศ. เกณฑ์รางวัล รายชื่อแผนก พื้นที่มาตรฐาน และการเชื่อมต่อ Google Sheets</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-lg">
+                            <i class="fa-solid fa-shield-check text-emerald-600"></i>
+                            <span>บันทึกในเบราว์เซอร์อัตโนมัติ (Local + IndexedDB)</span>
+                        </span>
+                        <button type="button" onclick="saveAllSettingsExplicit()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold px-4 py-2 rounded-lg shadow-sm flex items-center gap-2 transition-colors">
+                            <i class="fa-solid fa-floppy-disk"></i>
+                            <span>บันทึกการตั้งค่าทั้งหมด</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- 1. Manage Years -->
+                    <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-xs space-y-4">
+                        <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-calendar-days text-blue-600"></i>
+                            <span>1. จัดการปี พ.ศ.</span>
+                        </h3>
+                        <p class="text-xs text-slate-500">เพิ่มหรือลบปี พ.ศ. สำหรับแยกเก็บสถิติรายปี (คลิกที่ปีเพื่อสลับดูข้อมูลปีนั้นทันที)</p>
+                        
+                        <form onsubmit="addYear(event)" class="flex gap-2">
+                            <input type="number" id="new-year-input" required min="2560" max="2650" placeholder="ระบุปี พ.ศ. เช่น 2570" class="flex-1 bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+                            <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-medium px-4 py-2 rounded-lg transition-colors">
+                                เพิ่มปี พ.ศ.
+                            </button>
+                        </form>
+
+                        <div id="settings-year-list" class="flex flex-wrap gap-2 pt-1">
+                            <!-- Year pills injected via JS -->
+                        </div>
+                    </div>
+
+                    <!-- 2. Customize Award Criteria & Text -->
+                    <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-xs space-y-4">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                                <i class="fa-solid fa-trophy text-amber-500"></i>
+                                <span>2. ปรับแต่งเกณฑ์และข้อความรางวัลประจำปี</span>
+                            </h3>
+                            <span id="award-autosave-hint" class="text-[11px] font-medium text-emerald-600 opacity-0 transition-opacity">
+                                <i class="fa-solid fa-check mr-1"></i>บันทึกแล้ว
+                            </span>
+                        </div>
+                        <p class="text-xs text-slate-500">ระบบจะบันทึกข้อความที่แก้ไขโดยอัตโนมัติทันที</p>
+                        
+                        <form onsubmit="saveAwardSettings(event)" class="space-y-3">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">ชื่อรางวัลระดับ 0 อุบัติเหตุ</label>
+                                    <input type="text" id="set-gold-title" oninput="debouncedAutoSaveAwards()" required class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">ชื่อรางวัลหยุดงาน &gt;3 วัน = 0</label>
+                                    <input type="text" id="set-silver-title" oninput="debouncedAutoSaveAwards()" required class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">ข้อความหัวประกาศผลรางวัล</label>
+                                <input type="text" id="set-cert-header" oninput="debouncedAutoSaveAwards()" required class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+                            </div>
+                            <div class="flex justify-end">
+                                <button type="submit" class="bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold text-xs px-4 py-2 rounded-lg transition-colors">
+                                    บันทึกการตั้งค่ารางวัล
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- 3. Manage Departments -->
+                    <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-xs space-y-4">
+                        <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-building text-indigo-600"></i>
+                            <span>3. จัดการรายชื่อแผนก</span>
+                        </h3>
+                        <p class="text-xs text-slate-500">รายชื่อแผนกทั้งหมดจะแสดงในฟอร์มบันทึกอุบัติเหตุและถูกนำไปจัดอันดับรางวัลประจำปีอัตโนมัติ</p>
+                        
+                        <form onsubmit="addDepartment(event)" class="flex gap-2">
+                            <input type="text" id="new-dept-input" required placeholder="ระบุชื่อแผนกใหม่..." class="flex-1 bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+                            <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-medium px-4 py-2 rounded-lg transition-colors">
+                                เพิ่มแผนก
+                            </button>
+                        </form>
+
+                        <ul id="settings-dept-list" class="divide-y divide-slate-100 border border-slate-200 rounded-lg overflow-hidden max-h-60 overflow-y-auto">
+                            <!-- Department list injected via JS -->
+                        </ul>
+                    </div>
+
+                    <!-- 4. Manage Standardized Locations -->
+                    <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-xs space-y-4">
+                        <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-location-dot text-emerald-600"></i>
+                            <span>4. จัดการพื้นที่ / สถานที่ปฏิบัติงานมาตรฐาน</span>
+                        </h3>
+                        <p class="text-xs text-slate-500">กำหนดชื่อพื้นที่ในโรงงานหรือสถานประกอบการ เพื่อให้เลือกได้สะดวกในฟอร์มบันทึกอุบัติเหตุ</p>
+                        
+                        <form onsubmit="addLocation(event)" class="flex gap-2">
+                            <input type="text" id="new-loc-input" required placeholder="ระบุชื่อพื้นที่ เช่น ไลน์ผลิต 1, คลังสินค้า..." class="flex-1 bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+                            <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-medium px-4 py-2 rounded-lg transition-colors">
+                                เพิ่มพื้นที่
+                            </button>
+                        </form>
+
+                        <ul id="settings-loc-list" class="divide-y divide-slate-100 border border-slate-200 rounded-lg overflow-hidden max-h-60 overflow-y-auto">
+                            <!-- Location list injected via JS -->
+                        </ul>
+                    </div>
+
+                    <!-- 5. Google Sheets Sync (Optional for Google Sites) -->
+                    <div class="lg:col-span-2 bg-gradient-to-br from-emerald-50/70 to-white rounded-xl border border-emerald-200 p-6 shadow-xs space-y-4">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div>
+                                <h3 class="text-base font-bold text-emerald-950 flex items-center gap-2">
+                                    <i class="fa-solid fa-table text-emerald-600"></i>
+                                    <span>5. เชื่อมต่อ Google Sheets อัตโนมัติ (แนะนำสำหรับ Google Sites)</span>
+                                </h3>
+                                <p class="text-xs text-slate-600 mt-1">หากต้องการให้ข้อมูลบันทึกข้ามเครื่องและแสดงผลตรงกันทุกคนบน Google Sites ให้วาง URL ของ Google Apps Script Web App ด้านล่าง (หากไม่ใส่ ระบบจะบันทึกในเบราว์เซอร์เครื่องนี้ตามปกติ)</p>
+                            </div>
+                            <button type="button" onclick="openAppsScriptModal()" class="self-start sm:self-auto bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg shadow-xs flex items-center gap-1.5 transition-colors shrink-0">
+                                <i class="fa-solid fa-code"></i>
+                                <span>ดูโค้ด Google Apps Script</span>
+                            </button>
+                        </div>
+
+                        <form onsubmit="saveGoogleSheetUrl(event)" class="flex flex-col sm:flex-row gap-2">
+                            <input type="url" id="gsheet-webapp-url" placeholder="วางลิงก์ https://script.google.com/macros/s/...../exec ที่นี่" class="flex-1 bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500 font-mono text-xs">
+                            <div class="flex gap-2">
+                                <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold px-4 py-2 rounded-lg transition-colors whitespace-nowrap">
+                                    บันทึกและซิงก์ข้อมูล
+                                </button>
+                                <button type="button" onclick="clearGoogleSheetUrl()" class="bg-white hover:bg-slate-100 text-slate-600 border border-slate-300 text-xs font-medium px-3 py-2 rounded-lg transition-colors whitespace-nowrap">
+                                    ล้างลิงก์
+                                </button>
+                            </div>
+                        </form>
+                        <p id="gsheet-status-note" class="text-xs text-slate-500">
+                            <i class="fa-solid fa-circle-info text-blue-500 mr-1"></i>สถานะปัจจุบัน: บันทึกลงหน่วยความจำในเบราว์เซอร์ (LocalStorage + IndexedDB)
+                        </p>
+                    </div>
+
+                    <!-- 6. Backup, Restore & Reset -->
+                    <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-6 shadow-xs space-y-4">
+                        <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-database text-slate-700"></i>
+                            <span>6. สำรองและกู้คืนข้อมูล (Backup & Restore)</span>
+                        </h3>
+                        <p class="text-xs text-slate-500">ส่งออกไฟล์สำรอง (.JSON) เพื่อเก็บไว้ในเครื่อง นำเข้าข้อมูลย้อนกลับ หรือรีเซ็ตข้อมูลตัวอย่างเริ่มต้น</p>
+                        
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+                            <button type="button" onclick="exportBackupJSON()" class="flex items-center justify-between p-4 rounded-xl border border-emerald-200 bg-emerald-50/50 hover:bg-emerald-50 text-left transition-colors">
+                                <div>
+                                    <p class="text-sm font-bold text-emerald-900">Export JSON</p>
+                                    <p class="text-xs text-emerald-700 mt-0.5">สำรองข้อมูลทั้งหมด</p>
+                                </div>
+                                <i class="fa-solid fa-download text-emerald-600 text-lg"></i>
+                            </button>
+
+                            <label class="flex items-center justify-between p-4 rounded-xl border border-blue-200 bg-blue-50/50 hover:bg-blue-50 text-left transition-colors cursor-pointer">
+                                <div>
+                                    <p class="text-sm font-bold text-blue-900">Import JSON</p>
+                                    <p class="text-xs text-blue-700 mt-0.5">นำเข้าข้อมูลจากไฟล์</p>
+                                </div>
+                                <i class="fa-solid fa-upload text-blue-600 text-lg"></i>
+                                <input type="file" id="import-json-file" accept=".json" onchange="importBackupJSON(event)" class="hidden">
+                            </label>
+
+                            <button type="button" onclick="confirmResetSampleData()" class="flex items-center justify-between p-4 rounded-xl border border-slate-200 hover:bg-slate-50 text-left transition-colors">
+                                <div>
+                                    <p class="text-sm font-bold text-slate-800">รีเซ็ตข้อมูลตัวอย่าง</p>
+                                    <p class="text-xs text-slate-500 mt-0.5">คืนค่าข้อมูลเริ่มต้น</p>
+                                </div>
+                                <i class="fa-solid fa-rotate-left text-blue-600 text-lg"></i>
+                            </button>
+
+                            <button type="button" onclick="openConfirmClearModal()" class="flex items-center justify-between p-4 rounded-xl border border-rose-200 bg-rose-50/40 hover:bg-rose-50 text-left transition-colors">
+                                <div>
+                                    <p class="text-sm font-bold text-rose-700">ล้างข้อมูลอุบัติเหตุ</p>
+                                    <p class="text-xs text-rose-500 mt-0.5">ลบรายการอุบัติเหตุทั้งหมด</p>
+                                </div>
+                                <i class="fa-solid fa-trash text-rose-600 text-lg"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL: ADD / EDIT ACCIDENT RECORD          -->
+    <!-- ========================================== -->
+    <div id="record-modal" class="fixed inset-0 z-50 bg-slate-900/60 hidden flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-3xl w-full shadow-2xl overflow-hidden my-8">
+            <div class="bg-[#172544] text-white px-6 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <i class="fa-solid fa-file-medical text-blue-400"></i>
+                    <h3 id="modal-title" class="text-base sm:text-lg font-bold">บันทึกเหตุการณ์อุบัติเหตุใหม่</h3>
+                </div>
+                <button onclick="closeRecordModal()" class="text-slate-400 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <form id="record-form" onsubmit="saveRecord(event)" class="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
+                <input type="hidden" id="rec-id">
+
+                <!-- Row 1: Year, Month, Exact Date, Department -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">ปี พ.ศ. <span class="text-rose-500">*</span></label>
+                        <select id="rec-year" required class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+                            <!-- Populated dynamically -->
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">เดือน <span class="text-rose-500">*</span></label>
+                        <select id="rec-month" required class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+                            <option value="มกราคม">มกราคม</option>
+                            <option value="กุมภาพันธ์">กุมภาพันธ์</option>
+                            <option value="มีนาคม">มีนาคม</option>
+                            <option value="เมษายน">เมษายน</option>
+                            <option value="พฤษภาคม">พฤษภาคม</option>
+                            <option value="มิถุนายน">มิถุนายน</option>
+                            <option value="กรกฎาคม">กรกฎาคม</option>
+                            <option value="สิงหาคม">สิงหาคม</option>
+                            <option value="กันยายน">กันยายน</option>
+                            <option value="ตุลาคม">ตุลาคม</option>
+                            <option value="พฤศจิกายน">พฤศจิกายน</option>
+                            <option value="ธันวาคม">ธันวาคม</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">วัน / เดือน / ปี ที่เกิดเหตุ <span class="text-rose-500">*</span></label>
+                        <input type="text" id="rec-date" required placeholder="เช่น 15/03/2569" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">แผนก <span class="text-rose-500">*</span></label>
+                        <select id="rec-dept" required class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+                            <!-- Populated dynamically -->
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Row 2: Injury & Property Damage Counts -->
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+                    <p class="text-xs font-bold text-slate-700 uppercase tracking-wider">จำนวนลูกจ้างที่ประสบอันตรายและทรัพย์สินเสียหาย (ระบุตัวเลข)</p>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">นำส่งโรงพยาบาล (คน)</label>
+                            <input type="number" id="rec-hospital" min="0" value="0" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm text-center font-semibold focus:outline-none focus:border-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">ปฐมพยาบาลเบื้องต้น (คน)</label>
+                            <input type="number" id="rec-firstaid" min="0" value="0" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm text-center font-semibold focus:outline-none focus:border-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">ทรัพย์สินเสียหาย (ครั้ง)</label>
+                            <input type="number" id="rec-property" min="0" value="0" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm text-center font-semibold focus:outline-none focus:border-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">สูญเสียอวัยวะบางส่วน (คน)</label>
+                            <input type="number" id="rec-organ" min="0" value="0" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm text-center font-semibold focus:outline-none focus:border-blue-500">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Row 3: Lost Work Classification (Counted as 1 Case per Event) -->
+                <div class="bg-amber-50/70 p-4 rounded-xl border border-amber-200 space-y-3">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                            <p class="text-xs font-bold text-amber-900 uppercase tracking-wider">ประเภทการหยุดงานของเหตุการณ์นี้ (นับรวมเป็น 1 ครั้ง)</p>
+                            <p class="text-[11px] text-amber-700 mt-0.5">เลือกประเภทการหยุดงานของเหตุการณ์นี้ ระบบจะบันทึกเป็น 1 ครั้งในคอลัมน์ที่เลือกโดยอัตโนมัติ</p>
+                        </div>
+                        <div class="flex items-center gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-amber-200">
+                            <label for="rec-lost-days-input" class="text-[11px] font-semibold text-slate-600 whitespace-nowrap">ระบุจำนวนวันหยุด (อ้างอิง):</label>
+                            <input type="number" id="rec-lost-days-input" min="0" value="0" oninput="syncLostDaysHint(this.value)" class="w-14 text-center text-xs font-bold text-slate-800 border border-slate-300 rounded px-1.5 py-0.5 focus:outline-none focus:border-blue-500">
+                            <span class="text-[11px] text-slate-500">วัน</span>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="lost-work-type" value="over3" onchange="selectLostWorkType(this.value)" class="peer sr-only">
+                            <div class="p-3 rounded-xl border-2 border-slate-200 bg-white peer-checked:border-rose-500 peer-checked:bg-rose-50 transition-all text-center">
+                                <p class="text-xs font-bold text-rose-700">หยุดงานเกิน 3 วัน</p>
+                                <p class="text-[11px] text-slate-500 mt-0.5">นับ 1 ครั้ง (ตัดสิทธิ์รางวัล)</p>
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="lost-work-type" value="under3" onchange="selectLostWorkType(this.value)" class="peer sr-only">
+                            <div class="p-3 rounded-xl border-2 border-slate-200 bg-white peer-checked:border-amber-500 peer-checked:bg-amber-50 transition-all text-center">
+                                <p class="text-xs font-bold text-amber-700">หยุดงานไม่เกิน 3 วัน</p>
+                                <p class="text-[11px] text-slate-500 mt-0.5">นับ 1 ครั้ง (1-3 วัน)</p>
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="lost-work-type" value="none" checked onchange="selectLostWorkType(this.value)" class="peer sr-only">
+                            <div class="p-3 rounded-xl border-2 border-slate-200 bg-white peer-checked:border-emerald-500 peer-checked:bg-emerald-50 transition-all text-center">
+                                <p class="text-xs font-bold text-emerald-700">ไม่หยุดงาน</p>
+                                <p class="text-[11px] text-slate-500 mt-0.5">นับ 1 ครั้ง (ปฏิบัติงานต่อได้)</p>
+                            </div>
+                        </label>
+                    </div>
+
+                    <input type="hidden" id="rec-lost-type" value="none">
+                </div>
+
+                <!-- Row 4: Location & Incident Details -->
+                <div class="space-y-4">
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="block text-xs font-bold text-slate-700">พื้นที่ / สถานที่เกิดอุบัติเหตุ <span class="text-rose-500">*</span></label>
+                            <select id="rec-loc-preset" onchange="applyLocationPreset(this.value)" class="text-xs bg-slate-100 border border-slate-200 rounded px-2 py-1 text-slate-700 focus:outline-none">
+                                <option value="">-- เลือกจากพื้นที่มาตรฐานที่ตั้งค่าไว้ --</option>
+                            </select>
+                        </div>
+                        <input type="text" id="rec-location" list="location-suggestions" required placeholder="เลือกจากรายการด้านบน หรือพิมพ์ระบุสถานที่เกิดเหตุ..." class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+                        <datalist id="location-suggestions">
+                            <!-- Populated dynamically -->
+                        </datalist>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">ลักษณะการเกิดอุบัติเหตุ <span class="text-rose-500">*</span></label>
+                            <textarea id="rec-nature" rows="3" required placeholder="บรรยายลักษณะเหตุการณ์ที่เกิดขึ้น..." class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500"></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">สรุปผลการเกิดอุบัติเหตุ <span class="text-rose-500">*</span></label>
+                            <textarea id="rec-summary" rows="3" required placeholder="สรุปผลการรักษาและการดำเนินการแก้ไขป้องกัน..." class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500"></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Modal Footer -->
+                <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
+                    <button type="button" onclick="closeRecordModal()" class="px-4 py-2.5 rounded-lg border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50">
+                        ยกเลิก
+                    </button>
+                    <button type="submit" id="btn-save-record" class="px-6 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow-sm flex items-center gap-2">
+                        <i class="fa-solid fa-floppy-disk"></i>
+                        <span>บันทึกข้อมูล</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL: GOOGLE APPS SCRIPT HELPER           -->
+    <!-- ========================================== -->
+    <div id="apps-script-modal" class="fixed inset-0 z-50 bg-slate-900/60 hidden flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden my-8">
+            <div class="bg-emerald-800 text-white px-6 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <i class="fa-solid fa-table text-emerald-300"></i>
+                    <h3 class="text-base sm:text-lg font-bold">วิธีเชื่อม Google Sheets ให้บันทึกข้อมูลถาวร</h3>
+                </div>
+                <button onclick="closeAppsScriptModal()" class="text-emerald-200 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div class="p-6 space-y-4 max-h-[80vh] overflow-y-auto text-xs sm:text-sm text-slate-700">
+                <ol class="list-decimal list-inside space-y-1.5 text-slate-600">
+                    <li>สร้างไฟล์ <strong>Google Sheets</strong> ใหม่ใน Google Drive ของคุณ</li>
+                    <li>ไปที่เมนูด้านบน <strong>ส่วนขยาย (Extensions) &gt; Apps Script</strong></li>
+                    <li>ลบโค้ดเดิมทั้งหมด แล้วกดปุ่ม <strong>คัดลอกโค้ดด้านล่าง</strong> ไปวางแทน</li>
+                    <li>กดปุ่ม <strong>ทำให้ใช้งานได้ (Deploy) &gt; การทำให้ใช้งานได้รายการใหม่ (New deployment)</strong></li>
+                    <li>เลือกประเภทเป็น <strong>เว็บแอป (Web app)</strong> ตั้งค่าผู้มีสิทธิ์เข้าถึงเป็น <strong>ทุกคน (Anyone)</strong> แล้วกดทำให้ใช้งานได้</li>
+                    <li>คัดลอก <strong>URL ของเว็บแอป</strong> มาวางในช่องเชื่อมต่อในหน้าตั้งค่าระบบนี้</li>
+                </ol>
+
+                <div class="relative">
+                    <button type="button" onclick="copyAppsScriptCode()" class="absolute top-2.5 right-2.5 bg-slate-700 hover:bg-slate-600 text-white text-xs font-medium px-3 py-1.5 rounded-lg flex items-center gap-1.5 shadow-xs">
+                        <i class="fa-solid fa-copy"></i>
+                        <span>คัดลอกโค้ด</span>
+                    </button>
+                    <pre id="apps-script-code-box" class="bg-slate-900 text-emerald-300 p-4 rounded-xl text-[11px] font-mono overflow-x-auto leading-relaxed">function doGet(e) {
+  var sheet = getOrCreateSheet_();
+  var val = sheet.getRange('A1').getValue();
+  var output = val ? val : JSON.stringify({ empty: true });
+  return ContentService.createTextOutput(output).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  var sheet = getOrCreateSheet_();
+  var raw = e.postData.contents;
+  sheet.getRange('A1').setValue(raw);
+  sheet.getRange('A2').setValue('อัปเดตล่าสุด: ' + new Date().toLocaleString('th-TH'));
+  return ContentService.createTextOutput(JSON.stringify({ status: 'ok' })).setMimeType(ContentService.MimeType.JSON);
+}
+
+function getOrCreateSheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName('SafetyDB');
+  if (!sheet) {
+    sheet = ss.insertSheet('SafetyDB');
+  }
+  return sheet;
+}</pre>
+                </div>
+
+                <div class="flex justify-end pt-2">
+                    <button type="button" onclick="closeAppsScriptModal()" class="px-5 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-bold">
+                        ปิดหน้าต่าง
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- CUSTOM CONFIRMATION MODAL (No alert/confirm)-->
+    <!-- ========================================== -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 bg-slate-900/60 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center gap-3 text-rose-600">
+                <div class="w-10 h-10 rounded-full bg-rose-100 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+                </div>
+                <h3 id="confirm-title" class="text-lg font-bold text-slate-800">ยืนยันการดำเนินการ</h3>
+            </div>
+            <p id="confirm-desc" class="text-sm text-slate-600">คุณต้องการดำเนินการนี้ใช่หรือไม่?</p>
+            <div class="flex justify-end gap-3 pt-2">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50">ยกเลิก</button>
+                <button id="confirm-action-btn" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold">ยืนยัน</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- FIREBASE MODULE & APPLICATION LOGIC        -->
+    <!-- ========================================== -->
+    <!-- DUAL-STORAGE + GOOGLE SHEETS SYNC LOGIC    -->
+    <!-- ========================================== -->
+    <script>
+        // --- Storage Keys ---
+        const STORAGE_KEY = 'JORPOR_SAFETY_APP_V3';
+        const GSHEET_URL_KEY = 'JORPOR_GSHEET_WEBAPP_URL';
+        const IDB_NAME = 'JorPorSafetyDB';
+        const IDB_STORE = 'appStateStore';
+
+        // --- Constants ---
+        const THAI_MONTHS = [
+            'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+            'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
+        ];
+        const SHORT_MONTHS = [
+            'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.',
+            'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'
+        ];
+
+        const DEFAULT_DEPARTMENTS = [
+            'แผนกผลิต (Production)',
+            'แผนกคลังสินค้าและจัดส่ง (Warehouse)',
+            'แผนกซ่อมบำรุง (Maintenance)',
+            'แผนกควบคุมคุณภาพ (QC/QA)',
+            'แผนกวิศวกรรม (Engineering)',
+            'แผนกสำนักงานและธุรการ (Office & Admin)'
+        ];
+
+        const DEFAULT_LOCATIONS = [
+            'ไลน์ประกอบชิ้นส่วน A',
+            'ไลน์ประกอบชิ้นส่วน B',
+            'คลังสินค้าโซน C (Warehouse)',
+            'จุดโหลดสินค้า (Loading Dock)',
+            'ห้องเครื่องปั๊มลม (Compressor Room)',
+            'ห้องปฏิบัติการทดสอบ (QC Lab)',
+            'อาคารสำนักงานหลัก'
+        ];
+
+        const DEFAULT_YEARS = ['2569', '2568'];
+
+        const DEFAULT_AWARDS = {
+            goldTitle: 'Gold Safety Award',
+            silverTitle: 'Silver Safety Award',
+            headerText: 'ประกาศผลการจัดอันดับความปลอดภัยและรางวัลประจำปี'
+        };
+
+        const SAMPLE_ACCIDENTS = [
+            {
+                id: 'acc-1',
+                year: '2569',
+                month: 'มกราคม',
+                dateStr: '14/01/2569',
+                dept: 'แผนกผลิต (Production)',
+                hospital: 1,
+                firstAid: 0,
+                propertyDamage: 0,
+                organLoss: 0,
+                lostTimeType: 'over3',
+                lostDaysInput: 5,
+                location: 'ไลน์ประกอบชิ้นส่วน A',
+                nature: 'ชิ้นงานหลุดจากจิ๊กกระแทกนิ้วมือขวา บวมช้ำรุนแรง',
+                summary: 'นำส่ง รพ. แพทย์ให้หยุดพักรักษาตัวเกิน 3 วัน ปรับปรุงการ์ดครอบจุดหนีบ',
+                createdAt: 1736812800000
+            },
+            {
+                id: 'acc-2',
+                year: '2569',
+                month: 'กุมภาพันธ์',
+                dateStr: '08/02/2569',
+                dept: 'แผนกคลังสินค้าและจัดส่ง (Warehouse)',
+                hospital: 0,
+                firstAid: 1,
+                propertyDamage: 1,
+                organLoss: 0,
+                lostTimeType: 'none',
+                lostDaysInput: 0,
+                location: 'คลังสินค้าโซน C (Warehouse)',
+                nature: 'รถโฟล์คลิฟท์ถอยเฉี่ยวชั้นวางพาเลทและพนักงานเกิดรอยถลอกที่แขน',
+                summary: 'ปฐมพยาบาลเบื้องต้นที่ห้องพยาบาล ไม่หยุดงาน ตีเส้นจราจรและติดตั้งกระจกโค้งเพิ่ม',
+                createdAt: 1738972800000
+            },
+            {
+                id: 'acc-3',
+                year: '2569',
+                month: 'มีนาคม',
+                dateStr: '21/03/2569',
+                dept: 'แผนกซ่อมบำรุง (Maintenance)',
+                hospital: 1,
+                firstAid: 0,
+                propertyDamage: 0,
+                organLoss: 0,
+                lostTimeType: 'under3',
+                lostDaysInput: 2,
+                location: 'ห้องเครื่องปั๊มลม (Compressor Room)',
+                nature: 'โดนท่อไอน้ำร้อนลวกบริเวณท่อนแขนซ้ายขณะตรวจเช็ควาล์ว',
+                summary: 'นำส่ง รพ. แพทย์ให้หยุดงาน 2 วัน (ไม่เกิน 3 วัน) ติดป้ายเตือนความร้อนและแจกปลอกแขนกันร้อน',
+                createdAt: 1742515200000
+            },
+            {
+                id: 'acc-4',
+                year: '2569',
+                month: 'พฤษภาคม',
+                dateStr: '11/05/2569',
+                dept: 'แผนกควบคุมคุณภาพ (QC/QA)',
+                hospital: 0,
+                firstAid: 1,
+                propertyDamage: 0,
+                organLoss: 0,
+                lostTimeType: 'none',
+                lostDaysInput: 0,
+                location: 'ห้องปฏิบัติการทดสอบ (QC Lab)',
+                nature: 'คัตเตอร์บาดปลายนิ้วชี้ซ้ายขณะเปิดกล่องตัวอย่าง',
+                summary: 'ล้างแผลและปิดพลาสเตอร์ยาที่ห้องพยาบาล กลับมาปฏิบัติงานได้ทันที เปลี่ยนใช้คัตเตอร์เซฟตี้',
+                createdAt: 1746921600000
+            },
+            {
+                id: 'acc-5',
+                year: '2568',
+                month: 'สิงหาคม',
+                dateStr: '19/08/2568',
+                dept: 'แผนกคลังสินค้าและจัดส่ง (Warehouse)',
+                hospital: 1,
+                firstAid: 0,
+                propertyDamage: 0,
+                organLoss: 0,
+                lostTimeType: 'over3',
+                lostDaysInput: 7,
+                location: 'จุดโหลดสินค้า (Loading Dock)',
+                nature: 'สะดุดขอบแผ่นเหล็กทางลาดล้มข้อเท้าพลิก',
+                summary: 'ส่ง รพ. ใส่เฝือกอ่อน หยุดงานเกิน 3 วัน ปรับปรุงทางลาดและทาสีเหลืองดำสะท้อนแสง',
+                createdAt: 1724025600000
+            }
+        ];
+
+        // --- Reactive Application State ---
+        let records = [];
+        let departments = [...DEFAULT_DEPARTMENTS];
+        let locations = [...DEFAULT_LOCATIONS];
+        let availableYears = [...DEFAULT_YEARS];
+        let awardConfig = { ...DEFAULT_AWARDS };
+        let currentYear = '2569';
+        let gsheetWebAppUrl = '';
+        let monthlyChartInstance = null;
+        let deptChartInstance = null;
+
+        // --- Save Status UI Helper ---
+        function setSaveStatus(state, customMsg = '') {
+            const badge = document.getElementById('save-status-badge');
+            const icon = document.getElementById('save-status-icon');
+            const text = document.getElementById('save-status-text');
+            if (!badge || !icon || !text) return;
+
+            if (state === 'saving') {
+                badge.className = 'flex items-center gap-1.5 text-xs font-medium text-amber-800 bg-amber-50 px-3 py-1.5 rounded-lg border border-amber-200 transition-all';
+                icon.className = 'fa-solid fa-spinner fa-spin text-amber-600';
+                text.innerText = customMsg || 'กำลังบันทึก...';
+            } else if (state === 'saved') {
+                badge.className = 'flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-lg border border-emerald-200 transition-all';
+                icon.className = 'fa-solid fa-circle-check text-emerald-600';
+                text.innerText = customMsg || (gsheetWebAppUrl ? 'บันทึกและซิงก์ Sheet แล้ว' : 'บันทึกข้อมูลแล้ว');
+            } else if (state === 'warning') {
+                badge.className = 'flex items-center gap-1.5 text-xs font-medium text-amber-800 bg-amber-50 px-3 py-1.5 rounded-lg border border-amber-200 transition-all';
+                icon.className = 'fa-solid fa-triangle-exclamation text-amber-600';
+                text.innerText = customMsg || 'บันทึกในเครื่องแล้ว (ซิงก์ไม่สำเร็จ)';
+            }
+        }
+
+        // --- IndexedDB Helper ---
+        function openIndexedDB() {
+            return new Promise((resolve, reject) => {
+                if (!window.indexedDB) return reject(new Error('No IndexedDB'));
+                const req = indexedDB.open(IDB_NAME, 1);
+                req.onupgradeneeded = (e) => {
+                    const db = e.target.result;
+                    if (!db.objectStoreNames.contains(IDB_STORE)) {
+                        db.createObjectStore(IDB_STORE);
+                    }
+                };
+                req.onsuccess = (e) => resolve(e.target.result);
+                req.onerror = (e) => reject(e.target.error);
+            });
+        }
+
+        async function writeToIndexedDB(stateObj) {
+            try {
+                const db = await openIndexedDB();
+                return new Promise((resolve, reject) => {
+                    const tx = db.transaction(IDB_STORE, 'readwrite');
+                    const store = tx.objectStore(IDB_STORE);
+                    store.put(stateObj, STORAGE_KEY);
+                    tx.oncomplete = () => resolve(true);
+                    tx.onerror = () => reject(tx.error);
+                });
+            } catch (e) {
+                return false;
+            }
+        }
+
+        async function readFromIndexedDB() {
+            try {
+                const db = await openIndexedDB();
+                return new Promise((resolve) => {
+                    const tx = db.transaction(IDB_STORE, 'readonly');
+                    const store = tx.objectStore(IDB_STORE);
+                    const req = store.get(STORAGE_KEY);
+                    req.onsuccess = () => resolve(req.result || null);
+                    req.onerror = () => resolve(null);
+                });
+            } catch (e) {
+                return null;
+            }
+        }
+
+        // --- Normalize & Apply State ---
+        function applyLoadedState(parsed) {
+            if (!parsed || typeof parsed !== 'object') return false;
+
+            availableYears = (Array.isArray(parsed.availableYears) && parsed.availableYears.length > 0)
+                ? parsed.availableYears.map(String)
+                : [...DEFAULT_YEARS];
+
+            departments = (Array.isArray(parsed.departments) && parsed.departments.length > 0)
+                ? parsed.departments
+                : [...DEFAULT_DEPARTMENTS];
+
+            locations = Array.isArray(parsed.locations)
+                ? parsed.locations
+                : [...DEFAULT_LOCATIONS];
+
+            awardConfig = parsed.awardConfig
+                ? { ...DEFAULT_AWARDS, ...parsed.awardConfig }
+                : { ...DEFAULT_AWARDS };
+
+            if (parsed.currentYear && availableYears.includes(String(parsed.currentYear))) {
+                currentYear = String(parsed.currentYear);
+            } else {
+                currentYear = availableYears[0] || '2569';
+            }
+
+            if (Array.isArray(parsed.records)) {
+                records = parsed.records.map((d, i) => {
+                    let lType = d.lostTimeType || 'none';
+                    if (!d.lostTimeType) {
+                        if (Number(d.lostOver3 || 0) > 0) lType = 'over3';
+                        else if (Number(d.lostUnder3 || 0) > 0) lType = 'under3';
+                        else lType = 'none';
+                    }
+                    return {
+                        id: d.id || `acc-${Date.now()}-${i}`,
+                        year: String(d.year || '2569'),
+                        month: d.month || 'มกราคม',
+                        dateStr: d.dateStr || d.date || '',
+                        dept: d.dept || departments[0] || '',
+                        hospital: Number(d.hospital || 0),
+                        firstAid: Number(d.firstAid || 0),
+                        propertyDamage: Number(d.propertyDamage || 0),
+                        organLoss: Number(d.organLoss || 0),
+                        lostTimeType: lType,
+                        lostDaysInput: Number(d.lostDaysInput || 0),
+                        location: d.location || '',
+                        nature: d.nature || '',
+                        summary: d.summary || '',
+                        createdAt: Number(d.createdAt || Date.now())
+                    };
+                });
+            }
+            return true;
+        }
+
+        function getCurrentStateSnapshot() {
+            return {
+                updatedAt: Date.now(),
+                availableYears,
+                currentYear,
+                departments,
+                locations,
+                awardConfig,
+                records
+            };
+        }
+
+        // --- Save State Everywhere (LocalStorage + IndexedDB + Optional Google Sheets) ---
+        async function persistAllState(customToastMsg = '') {
+            const snapshot = getCurrentStateSnapshot();
+            setSaveStatus('saving', 'กำลังบันทึก...');
+
+            // 1. Save to LocalStorage
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+            } catch (e) {
+                console.warn('LocalStorage write blocked:', e);
+            }
+
+            // 2. Save to IndexedDB
+            await writeToIndexedDB(snapshot);
+
+            // 3. Optional Sync to Google Sheets Web App
+            if (gsheetWebAppUrl) {
+                try {
+                    await fetch(gsheetWebAppUrl, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify(snapshot)
+                    });
+                    setSaveStatus('saved', 'บันทึกและซิงก์ Sheet แล้ว');
+                } catch (err) {
+                    console.warn('Google Sheets sync warning:', err);
+                    setSaveStatus('warning', 'บันทึกในเครื่องแล้ว (ตรวจสอบลิงก์ Sheet)');
+                }
+            } else {
+                setSaveStatus('saved', 'บันทึกข้อมูลแล้ว');
+            }
+
+            if (customToastMsg) {
+                showToast(customToastMsg);
+            }
+        }
+
+        // --- Load State on Startup ---
+        async function initializeStorageAndApp() {
+            try {
+                gsheetWebAppUrl = localStorage.getItem(GSHEET_URL_KEY) || '';
+            } catch (e) {
+                gsheetWebAppUrl = '';
+            }
+
+            updateGoogleSheetStatusUI();
+
+            let loaded = false;
+
+            // 1. Try loading from Google Sheets first if configured
+            if (gsheetWebAppUrl) {
+                setSaveStatus('saving', 'กำลังดึงข้อมูลจาก Sheet...');
+                try {
+                    const res = await fetch(gsheetWebAppUrl);
+                    const cloudData = await res.json();
+                    if (cloudData && !cloudData.empty && Array.isArray(cloudData.departments)) {
+                        loaded = applyLoadedState(cloudData);
+                        // Cache locally
+                        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(getCurrentStateSnapshot())); } catch (e) {}
+                        await writeToIndexedDB(getCurrentStateSnapshot());
+                    }
+                } catch (err) {
+                    console.warn('Could not fetch from Google Sheets, falling back to local storage:', err);
+                }
+            }
+
+            // 2. Fallback to LocalStorage
+            if (!loaded) {
+                try {
+                    const rawLocal = localStorage.getItem(STORAGE_KEY);
+                    if (rawLocal) {
+                        loaded = applyLoadedState(JSON.parse(rawLocal));
+                    }
+                } catch (e) {}
+            }
+
+            // 3. Fallback to IndexedDB
+            if (!loaded) {
+                const idbData = await readFromIndexedDB();
+                if (idbData) {
+                    loaded = applyLoadedState(idbData);
+                }
+            }
+
+            // 4. First-time initialization with sample data
+            if (!loaded) {
+                records = JSON.parse(JSON.stringify(SAMPLE_ACCIDENTS));
+                departments = [...DEFAULT_DEPARTMENTS];
+                locations = [...DEFAULT_LOCATIONS];
+                availableYears = [...DEFAULT_YEARS];
+                awardConfig = { ...DEFAULT_AWARDS };
+                currentYear = '2569';
+                await persistAllState();
+            } else {
+                setSaveStatus('saved');
+            }
+
+            populateYearDropdowns();
+            populateDepartmentDropdowns();
+            populateLocationOptions();
+            loadAwardSettingsForm();
+            updateYearLabels();
+            updateAllViews();
+        }
+
+        // Auto-save safeguard when leaving or hiding tab
+        window.addEventListener('beforeunload', () => {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(getCurrentStateSnapshot()));
+            } catch (e) {}
+        });
+
+        // --- Google Sheets Settings Handlers ---
+        function updateGoogleSheetStatusUI() {
+            const urlInput = document.getElementById('gsheet-webapp-url');
+            const statusNote = document.getElementById('gsheet-status-note');
+            const sidebarMode = document.getElementById('sidebar-storage-mode');
+
+            if (urlInput && document.activeElement !== urlInput) {
+                urlInput.value = gsheetWebAppUrl;
+            }
+
+            if (gsheetWebAppUrl) {
+                if (statusNote) {
+                    statusNote.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i>สถานะปัจจุบัน: <strong class="text-emerald-700">เชื่อมต่อ Google Sheets แล้ว</strong> (ทุกการแก้ไขจะถูกบันทึกลง Sheet อัตโนมัติ)`;
+                }
+                if (sidebarMode) {
+                    sidebarMode.innerText = 'ซิงก์ Google Sheets อัตโนมัติ';
+                }
+            } else {
+                if (statusNote) {
+                    statusNote.innerHTML = `<i class="fa-solid fa-circle-info text-blue-500 mr-1"></i>สถานะปัจจุบัน: บันทึกลงหน่วยความจำในเบราว์เซอร์ (LocalStorage + IndexedDB)`;
+                }
+                if (sidebarMode) {
+                    sidebarMode.innerText = 'บันทึกอัตโนมัติในเบราว์เซอร์';
+                }
+            }
+        }
+
+        async function saveGoogleSheetUrl(event) {
+            event.preventDefault();
+            const val = document.getElementById('gsheet-webapp-url').value.trim();
+            gsheetWebAppUrl = val;
+            try {
+                if (val) localStorage.setItem(GSHEET_URL_KEY, val);
+                else localStorage.removeItem(GSHEET_URL_KEY);
+            } catch (e) {}
+
+            updateGoogleSheetStatusUI();
+            await persistAllState(val ? 'บันทึกและซิงก์ข้อมูลขึ้น Google Sheets เรียบร้อยแล้ว' : 'ยกเลิกการเชื่อมต่อ Google Sheets แล้ว');
+        }
+
+        async function clearGoogleSheetUrl() {
+            gsheetWebAppUrl = '';
+            document.getElementById('gsheet-webapp-url').value = '';
+            try { localStorage.removeItem(GSHEET_URL_KEY); } catch (e) {}
+            updateGoogleSheetStatusUI();
+            setSaveStatus('saved', 'บันทึกข้อมูลแล้ว');
+            showToast('ล้างลิงก์ Google Sheets เรียบร้อยแล้ว');
+        }
+
+        function openAppsScriptModal() {
+            document.getElementById('apps-script-modal').classList.remove('hidden');
+        }
+
+        function closeAppsScriptModal() {
+            document.getElementById('apps-script-modal').classList.add('hidden');
+        }
+
+        function copyAppsScriptCode() {
+            const codeText = document.getElementById('apps-script-code-box').innerText;
+            const tempTextarea = document.createElement('textarea');
+            tempTextarea.value = codeText;
+            document.body.appendChild(tempTextarea);
+            tempTextarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempTextarea);
+            showToast('คัดลอกโค้ด Google Apps Script เรียบร้อยแล้ว');
+        }
+
+        // --- Navigation & Year Selection ---
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const backdrop = document.getElementById('sidebar-backdrop');
+            sidebar.classList.toggle('-translate-x-full');
+            backdrop.classList.toggle('hidden');
+        }
+
+        function switchTab(tabName) {
+            ['dashboard', 'records', 'ranking', 'settings'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.add('hidden');
+                const navBtn = document.getElementById(`nav-${t}`);
+                navBtn.classList.remove('bg-[#27385c]', 'text-white', 'shadow-sm');
+                navBtn.classList.add('text-slate-300');
+            });
+
+            document.getElementById(`view-${tabName}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`nav-${tabName}`);
+            activeBtn.classList.add('bg-[#27385c]', 'text-white', 'shadow-sm');
+            activeBtn.classList.remove('text-slate-300');
+
+            const titles = {
+                dashboard: 'ภาพรวมความปลอดภัย',
+                records: 'บันทึกอุบัติเหตุ',
+                ranking: 'จัดอันดับประจำปี',
+                settings: 'ตั้งค่าระบบ'
+            };
+            document.getElementById('header-title').innerText = titles[tabName];
+
+            const sidebar = document.getElementById('sidebar');
+            if (!sidebar.classList.contains('-translate-x-full') && window.innerWidth < 1024) {
+                toggleSidebar();
+            }
+
+            updateAllViews();
+        }
+
+        function updateYearLabels() {
+            document.getElementById('dash-year-label').innerText = `ประจำปี ${currentYear}`;
+            document.getElementById('highlight-year').innerText = currentYear;
+            document.getElementById('records-year-label').innerText = currentYear;
+            document.getElementById('ranking-year-label').innerText = currentYear;
+            document.getElementById('print-award-header').innerText = `${awardConfig.headerText} พ.ศ. ${currentYear}`;
+        }
+
+        async function handleYearChange(year) {
+            currentYear = String(year);
+            updateYearLabels();
+            updateAllViews();
+            await persistAllState();
+        }
+
+        async function refreshAllData() {
+            const icon = document.getElementById('header-refresh-icon');
+            icon.classList.add('fa-spin');
+            await initializeStorageAndApp();
+            setTimeout(() => {
+                icon.classList.remove('fa-spin');
+                showToast('อัปเดตข้อมูลล่าสุดเรียบร้อยแล้ว');
+            }, 300);
+        }
+
+        function updateAllViews() {
+            renderDashboard();
+            renderRecordsTable();
+            renderRankingView();
+            renderSettingsViews();
+        }
+
+        function getYearRecords() {
+            return records.filter(r => String(r.year) === String(currentYear));
+        }
+
+        // ==========================================
+        // SECTION 1: DASHBOARD
+        // ==========================================
+        function renderDashboard() {
+            const yearData = getYearRecords();
+
+            const totalEvents = yearData.length;
+            const totalHospital = yearData.reduce((sum, r) => sum + Number(r.hospital || 0), 0);
+            const over3Cases = yearData.filter(r => r.lostTimeType === 'over3').length;
+            const under3Cases = yearData.filter(r => r.lostTimeType === 'under3').length;
+            const totalLostCases = over3Cases + under3Cases;
+
+            document.getElementById('kpi-total-accidents').innerText = totalEvents;
+            document.getElementById('kpi-hospital').innerText = totalHospital;
+            document.getElementById('kpi-over3-cases').innerText = over3Cases;
+            document.getElementById('kpi-total-lost-cases').innerText = totalLostCases;
+
+            renderCharts(yearData);
+            renderDashboardAwardHighlights();
+        }
+
+        function renderCharts(yearData) {
+            const monthlyCounts = THAI_MONTHS.map(m => yearData.filter(r => r.month === m).length);
+            const monthlyLostCases = THAI_MONTHS.map(m =>
+                yearData.filter(r => r.month === m && (r.lostTimeType === 'over3' || r.lostTimeType === 'under3')).length
+            );
+
+            const ctxMonth = document.getElementById('monthlyChart').getContext('2d');
+            if (monthlyChartInstance) monthlyChartInstance.destroy();
+
+            monthlyChartInstance = new Chart(ctxMonth, {
+                type: 'bar',
+                data: {
+                    labels: SHORT_MONTHS,
+                    datasets: [
+                        {
+                            label: 'อุบัติเหตุทั้งหมด (ครั้ง)',
+                            data: monthlyCounts,
+                            backgroundColor: '#3b82f6',
+                            borderRadius: 6,
+                            barPercentage: 0.65
+                        },
+                        {
+                            label: 'เคสที่ต้องหยุดงาน (ครั้ง)',
+                            data: monthlyLostCases,
+                            backgroundColor: '#f43f5e',
+                            borderRadius: 6,
+                            barPercentage: 0.65
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: { font: { family: 'Prompt', size: 12 }, boxWidth: 12 }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: { stepSize: 1, font: { family: 'Prompt', size: 11 } },
+                            grid: { color: '#f1f5f9' }
+                        },
+                        x: {
+                            ticks: { font: { family: 'Prompt', size: 11 } },
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+
+            const deptLabels = departments.map(d => d.split(' (')[0]);
+            const deptEventCounts = departments.map(d => yearData.filter(r => r.dept === d).length);
+            const totalDeptEvents = deptEventCounts.reduce((a, b) => a + b, 0);
+
+            const pieColors = [
+                '#3b82f6', '#f59e0b', '#10b981', '#8b5cf6',
+                '#ec4899', '#06b6d4', '#f97316', '#64748b', '#14b8a6', '#6366f1'
+            ];
+
+            const ctxDept = document.getElementById('departmentChart').getContext('2d');
+            if (deptChartInstance) deptChartInstance.destroy();
+
+            deptChartInstance = new Chart(ctxDept, {
+                type: 'doughnut',
+                data: {
+                    labels: totalDeptEvents > 0 ? deptLabels : ['ไม่มีข้อมูลอุบัติเหตุในปีนี้'],
+                    datasets: [{
+                        data: totalDeptEvents > 0 ? deptEventCounts : [1],
+                        backgroundColor: totalDeptEvents > 0 ? pieColors.slice(0, deptLabels.length) : ['#e2e8f0'],
+                        borderWidth: 2,
+                        borderColor: '#ffffff',
+                        hoverOffset: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '58%',
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: {
+                                font: { family: 'Prompt', size: 12 },
+                                boxWidth: 12,
+                                padding: 12
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    if (totalDeptEvents === 0) return ' 0 เหตุการณ์ (0%)';
+                                    const val = context.parsed || 0;
+                                    const pct = ((val / totalDeptEvents) * 100).toFixed(1);
+                                    return ` ${context.label}: ${val} ครั้ง (${pct}%)`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderDashboardAwardHighlights() {
+            const ranked = calculateDepartmentRankings();
+            const winners = ranked.filter(d => d.qualified);
+            const container = document.getElementById('dashboard-award-highlights');
+
+            if (winners.length === 0) {
+                container.innerHTML = `<p class="text-sm text-slate-400 col-span-full">ยังไม่มีแผนกที่ผ่านเกณฑ์รางวัลในปี พ.ศ. ${currentYear}</p>`;
+                return;
+            }
+
+            container.innerHTML = winners.map((w, idx) => {
+                const isGold = w.tier === 'GOLD';
+                return `
+                    <div class="bg-slate-800/90 border ${isGold ? 'border-amber-400/50' : 'border-slate-600'} rounded-lg p-3.5 flex items-center justify-between">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="w-7 h-7 rounded-full ${isGold ? 'bg-amber-400 text-slate-900' : 'bg-slate-600 text-white'} font-bold text-xs flex items-center justify-center shrink-0">
+                                #${idx + 1}
+                            </span>
+                            <div class="truncate">
+                                <p class="text-xs font-bold text-white truncate">${w.dept}</p>
+                                <p class="text-[11px] ${isGold ? 'text-amber-300' : 'text-emerald-400'}">
+                                    ${isGold ? `${awardConfig.goldTitle} (0 ครั้ง)` : `${awardConfig.silverTitle} (หยุด >3 วัน: 0)`}
+                                </p>
+                            </div>
+                        </div>
+                        <i class="fa-solid ${isGold ? 'fa-crown text-amber-400' : 'fa-medal text-slate-300'} text-base shrink-0 ml-2"></i>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ==========================================
+        // SECTION 2: ACCIDENT RECORDS TABLE
+        // ==========================================
+        function renderRecordsTable() {
+            const yearData = getYearRecords();
+            const filterMonth = document.getElementById('filter-month').value;
+            const filterDept = document.getElementById('filter-dept').value;
+            const filterSearch = document.getElementById('filter-search').value.toLowerCase().trim();
+
+            const filtered = yearData.filter(r => {
+                const matchMonth = filterMonth === 'ALL' || r.month === filterMonth;
+                const matchDept = filterDept === 'ALL' || r.dept === filterDept;
+                const matchSearch = !filterSearch ||
+                    r.location.toLowerCase().includes(filterSearch) ||
+                    r.nature.toLowerCase().includes(filterSearch) ||
+                    r.summary.toLowerCase().includes(filterSearch);
+                return matchMonth && matchDept && matchSearch;
+            });
+
+            filtered.sort((a, b) => THAI_MONTHS.indexOf(a.month) - THAI_MONTHS.indexOf(b.month));
+
+            const tbody = document.getElementById('records-table-body');
+            const tfoot = document.getElementById('records-table-foot');
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="14" class="px-4 py-10 text-center text-slate-400">
+                            <i class="fa-regular fa-folder-open text-3xl mb-2 block"></i>
+                            ไม่พบข้อมูลบันทึกอุบัติเหตุตามเงื่อนไขที่เลือก
+                        </td>
+                    </tr>
+                `;
+                tfoot.innerHTML = '';
+                return;
+            }
+
+            let sumHospital = 0, sumFirstAid = 0, sumProperty = 0, sumOrgan = 0;
+            let sumOver3Cases = 0, sumUnder3Cases = 0, sumNoLostCases = 0;
+
+            tbody.innerHTML = filtered.map(r => {
+                const over3Case = r.lostTimeType === 'over3' ? 1 : 0;
+                const under3Case = r.lostTimeType === 'under3' ? 1 : 0;
+                const noLostCase = r.lostTimeType === 'none' ? 1 : 0;
+
+                sumHospital += Number(r.hospital || 0);
+                sumFirstAid += Number(r.firstAid || 0);
+                sumProperty += Number(r.propertyDamage || 0);
+                sumOrgan += Number(r.organLoss || 0);
+                sumOver3Cases += over3Case;
+                sumUnder3Cases += under3Case;
+                sumNoLostCases += noLostCase;
+
+                return `
+                    <tr class="hover:bg-blue-50/40 transition-colors">
+                        <td class="border-r border-slate-200 px-3 py-2.5 font-medium text-slate-800 whitespace-nowrap">${r.month}</td>
+                        <td class="border-r border-slate-200 px-3 py-2.5 font-medium text-slate-700">${r.dept}</td>
+                        <td class="border-r border-slate-200 px-2 py-2.5 text-center ${r.hospital > 0 ? 'font-bold text-amber-600 bg-amber-50/40' : 'text-slate-400'}">${r.hospital || '-'}</td>
+                        <td class="border-r border-slate-200 px-2 py-2.5 text-center ${r.firstAid > 0 ? 'font-bold text-blue-600' : 'text-slate-400'}">${r.firstAid || '-'}</td>
+                        <td class="border-r border-slate-200 px-2 py-2.5 text-center ${r.propertyDamage > 0 ? 'font-bold text-purple-600' : 'text-slate-400'}">${r.propertyDamage || '-'}</td>
+                        <td class="border-r border-slate-200 px-2 py-2.5 text-center ${r.organLoss > 0 ? 'font-bold text-rose-600 bg-rose-50' : 'text-slate-400'}">${r.organLoss || '-'}</td>
+                        <td class="border-r border-slate-200 px-2 py-2.5 text-center ${over3Case > 0 ? 'font-bold text-rose-600 bg-rose-50/70' : 'text-slate-400'}">${over3Case > 0 ? '1' : '-'}</td>
+                        <td class="border-r border-slate-200 px-2 py-2.5 text-center ${under3Case > 0 ? 'font-bold text-amber-600' : 'text-slate-400'}">${under3Case > 0 ? '1' : '-'}</td>
+                        <td class="border-r border-slate-200 px-2 py-2.5 text-center ${noLostCase > 0 ? 'font-bold text-emerald-600' : 'text-slate-400'}">${noLostCase > 0 ? '1' : '-'}</td>
+                        <td class="border-r border-slate-200 px-3 py-2.5 text-center whitespace-nowrap text-xs">${r.dateStr}</td>
+                        <td class="border-r border-slate-200 px-3 py-2.5 text-xs">${r.location}</td>
+                        <td class="border-r border-slate-200 px-3 py-2.5 text-xs">${r.nature}</td>
+                        <td class="border-r border-slate-200 px-3 py-2.5 text-xs">${r.summary}</td>
+                        <td class="px-2 py-2.5 text-center whitespace-nowrap">
+                            <button onclick="editRecord('${r.id}')" title="แก้ไข" class="p-1.5 text-blue-600 hover:bg-blue-100 rounded-md transition-colors">
+                                <i class="fa-solid fa-pen-to-square"></i>
+                            </button>
+                            <button onclick="confirmDeleteRecord('${r.id}')" title="ลบ" class="p-1.5 text-rose-600 hover:bg-rose-100 rounded-md transition-colors">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            tfoot.innerHTML = `
+                <tr>
+                    <td colspan="2" class="border-r border-slate-300 px-3 py-3 text-right text-slate-800">รวมทั้งหมด (${filtered.length} เหตุการณ์)</td>
+                    <td class="border-r border-slate-300 px-2 py-3 text-center text-amber-700">${sumHospital}</td>
+                    <td class="border-r border-slate-300 px-2 py-3 text-center text-blue-700">${sumFirstAid}</td>
+                    <td class="border-r border-slate-300 px-2 py-3 text-center text-purple-700">${sumProperty}</td>
+                    <td class="border-r border-slate-300 px-2 py-3 text-center text-rose-700">${sumOrgan}</td>
+                    <td class="border-r border-slate-300 px-2 py-3 text-center text-rose-700 bg-rose-100/60">${sumOver3Cases} ครั้ง</td>
+                    <td class="border-r border-slate-300 px-2 py-3 text-center text-amber-700">${sumUnder3Cases} ครั้ง</td>
+                    <td class="border-r border-slate-300 px-2 py-3 text-center text-emerald-700">${sumNoLostCases} ครั้ง</td>
+                    <td colspan="5" class="px-3 py-3 text-xs font-normal text-slate-500">สรุปยอดรวมจำนวนครั้งประจำปี พ.ศ. ${currentYear}</td>
+                </tr>
+            `;
+        }
+
+        // --- MODAL: ADD / EDIT RECORD ---
+        function selectLostWorkType(type) {
+            document.getElementById('rec-lost-type').value = type;
+        }
+
+        function syncLostDaysHint(daysVal) {
+            const d = Number(daysVal || 0);
+            if (d > 3) setLostWorkRadio('over3');
+            else if (d >= 1) setLostWorkRadio('under3');
+            else setLostWorkRadio('none');
+        }
+
+        function setLostWorkRadio(type) {
+            const radios = document.querySelectorAll('input[name="lost-work-type"]');
+            radios.forEach(r => {
+                r.checked = (r.value === type);
+            });
+            document.getElementById('rec-lost-type').value = type;
+        }
+
+        function applyLocationPreset(val) {
+            if (val) {
+                document.getElementById('rec-location').value = val;
+            }
+        }
+
+        function openRecordModal(record = null) {
+            populateYearDropdowns();
+            populateDepartmentDropdowns();
+            populateLocationOptions();
+            const modal = document.getElementById('record-modal');
+            const form = document.getElementById('record-form');
+            form.reset();
+
+            if (record) {
+                document.getElementById('modal-title').innerText = 'แก้ไขบันทึกข้อมูลอุบัติเหตุ';
+                document.getElementById('rec-id').value = record.id;
+                document.getElementById('rec-year').value = record.year;
+                document.getElementById('rec-month').value = record.month;
+                document.getElementById('rec-date').value = record.dateStr;
+                document.getElementById('rec-dept').value = record.dept;
+                document.getElementById('rec-hospital').value = record.hospital;
+                document.getElementById('rec-firstaid').value = record.firstAid;
+                document.getElementById('rec-property').value = record.propertyDamage;
+                document.getElementById('rec-organ').value = record.organLoss;
+                document.getElementById('rec-lost-days-input').value = record.lostDaysInput || 0;
+                setLostWorkRadio(record.lostTimeType || 'none');
+
+                document.getElementById('rec-location').value = record.location;
+                document.getElementById('rec-nature').value = record.nature;
+                document.getElementById('rec-summary').value = record.summary;
+            } else {
+                document.getElementById('modal-title').innerText = 'บันทึกเหตุการณ์อุบัติเหตุใหม่';
+                document.getElementById('rec-id').value = '';
+                document.getElementById('rec-year').value = currentYear;
+                document.getElementById('rec-lost-days-input').value = 0;
+                setLostWorkRadio('none');
+            }
+
+            modal.classList.remove('hidden');
+        }
+
+        function closeRecordModal() {
+            document.getElementById('record-modal').classList.add('hidden');
+        }
+
+        async function saveRecord(event) {
+            event.preventDefault();
+
+            const id = document.getElementById('rec-id').value;
+            const payload = {
+                id: id || `acc-${Date.now()}`,
+                year: String(document.getElementById('rec-year').value),
+                month: document.getElementById('rec-month').value,
+                dateStr: document.getElementById('rec-date').value.trim(),
+                dept: document.getElementById('rec-dept').value,
+                hospital: Number(document.getElementById('rec-hospital').value || 0),
+                firstAid: Number(document.getElementById('rec-firstaid').value || 0),
+                propertyDamage: Number(document.getElementById('rec-property').value || 0),
+                organLoss: Number(document.getElementById('rec-organ').value || 0),
+                lostTimeType: document.getElementById('rec-lost-type').value || 'none',
+                lostDaysInput: Number(document.getElementById('rec-lost-days-input').value || 0),
+                location: document.getElementById('rec-location').value.trim(),
+                nature: document.getElementById('rec-nature').value.trim(),
+                summary: document.getElementById('rec-summary').value.trim(),
+                createdAt: Date.now()
+            };
+
+            if (id) {
+                const idx = records.findIndex(r => r.id === id);
+                if (idx !== -1) records[idx] = { ...records[idx], ...payload };
+            } else {
+                records.push(payload);
+            }
+
+            closeRecordModal();
+            updateAllViews();
+            await persistAllState(id ? 'แก้ไขข้อมูลอุบัติเหตุเรียบร้อยแล้ว' : 'บันทึกข้อมูลอุบัติเหตุเรียบร้อยแล้ว');
+        }
+
+        function editRecord(id) {
+            const rec = records.find(r => r.id === id);
+            if (rec) openRecordModal(rec);
+        }
+
+        function confirmDeleteRecord(id) {
+            document.getElementById('confirm-title').innerText = 'ยืนยันการลบบันทึกอุบัติเหตุ';
+            document.getElementById('confirm-desc').innerText = 'คุณต้องการลบข้อมูลอุบัติเหตุรายการนี้ใช่หรือไม่?';
+            const btn = document.getElementById('confirm-action-btn');
+            btn.onclick = async function() {
+                records = records.filter(r => r.id !== id);
+                closeConfirmModal();
+                updateAllViews();
+                await persistAllState('ลบข้อมูลเรียบร้อยแล้ว');
+            };
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        function openConfirmClearModal() {
+            document.getElementById('confirm-title').innerText = 'ยืนยันการล้างข้อมูลอุบัติเหตุทั้งหมด';
+            document.getElementById('confirm-desc').innerText = 'ข้อมูลสถิติอุบัติเหตุทั้งหมดจะถูกลบออกอย่างถาวร คุณแน่ใจหรือไม่?';
+            const btn = document.getElementById('confirm-action-btn');
+            btn.onclick = async function() {
+                records = [];
+                closeConfirmModal();
+                updateAllViews();
+                await persistAllState('ล้างข้อมูลอุบัติเหตุทั้งหมดเรียบร้อยแล้ว');
+            };
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        function confirmResetSampleData() {
+            document.getElementById('confirm-title').innerText = 'ยืนยันการรีเซ็ตข้อมูลตัวอย่าง';
+            document.getElementById('confirm-desc').innerText = 'ระบบจะคืนค่าข้อมูลอุบัติเหตุและการตั้งค่ากลับเป็นข้อมูลตัวอย่างเริ่มต้น คุณต้องการดำเนินการหรือไม่?';
+            const btn = document.getElementById('confirm-action-btn');
+            btn.onclick = async function() {
+                records = JSON.parse(JSON.stringify(SAMPLE_ACCIDENTS));
+                departments = [...DEFAULT_DEPARTMENTS];
+                locations = [...DEFAULT_LOCATIONS];
+                availableYears = [...DEFAULT_YEARS];
+                awardConfig = { ...DEFAULT_AWARDS };
+                currentYear = '2569';
+
+                populateYearDropdowns();
+                populateDepartmentDropdowns();
+                populateLocationOptions();
+                loadAwardSettingsForm();
+                updateYearLabels();
+                updateAllViews();
+                closeConfirmModal();
+                await persistAllState('รีเซ็ตข้อมูลตัวอย่างเริ่มต้นเรียบร้อยแล้ว');
+            };
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+        }
+
+        // --- EXPORT CSV ---
+        function exportToCSV() {
+            const yearData = getYearRecords();
+            if (yearData.length === 0) {
+                showToast('ไม่มีข้อมูลสำหรับส่งออกในปีนี้', true);
+                return;
+            }
+
+            const headers = [
+                'เดือน', 'แผนก', 'นำส่งโรงพยาบาล', 'ปฐมพยาบาลเบื้องต้น',
+                'ทรัพย์สินเสียหาย', 'สูญเสียอวัยวะบางส่วน', 'หยุดงานเกิน 3 วัน (ครั้ง)',
+                'หยุดงานไม่เกิน 3 วัน (ครั้ง)', 'ไม่หยุดงาน (ครั้ง)', 'วัน/เดือน/ปี ที่เกิดอุบัติเหตุ',
+                'พื้นที่/สถานที่เกิดอุบัติเหตุ', 'ลักษณะการเกิดอุบัติเหตุ', 'สรุปผลการเกิดอุบัติเหตุ'
+            ];
+
+            let sumH = 0, sumFA = 0, sumP = 0, sumO = 0, sumO3 = 0, sumU3 = 0, sumNL = 0;
+
+            const rows = yearData.map(r => {
+                const o3 = r.lostTimeType === 'over3' ? 1 : 0;
+                const u3 = r.lostTimeType === 'under3' ? 1 : 0;
+                const nl = r.lostTimeType === 'none' ? 1 : 0;
+
+                sumH += Number(r.hospital || 0);
+                sumFA += Number(r.firstAid || 0);
+                sumP += Number(r.propertyDamage || 0);
+                sumO += Number(r.organLoss || 0);
+                sumO3 += o3;
+                sumU3 += u3;
+                sumNL += nl;
+
+                return [
+                    r.month, r.dept, r.hospital, r.firstAid,
+                    r.propertyDamage, r.organLoss, o3,
+                    u3, nl, r.dateStr,
+                    `"${(r.location || '').replace(/"/g, '""')}"`,
+                    `"${(r.nature || '').replace(/"/g, '""')}"`,
+                    `"${(r.summary || '').replace(/"/g, '""')}"`
+                ];
+            });
+
+            rows.push([
+                'รวมทั้งหมด', `${yearData.length} เหตุการณ์`, sumH, sumFA,
+                sumP, sumO, `${sumO3} ครั้ง`, `${sumU3} ครั้ง`, `${sumNL} ครั้ง`,
+                '', '', '', ''
+            ]);
+
+            const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.setAttribute('href', url);
+            link.setAttribute('download', `สถิติอุบัติเหตุ_พ.ศ.${currentYear}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast(`ส่งออกไฟล์สถิติปี พ.ศ. ${currentYear} เรียบร้อยแล้ว`);
+        }
+
+        // ==========================================
+        // SECTION 3: ANNUAL RANKING & AWARDS
+        // ==========================================
+        function calculateDepartmentRankings() {
+            const yearData = getYearRecords();
+
+            const stats = departments.map(dept => {
+                const deptRecords = yearData.filter(r => r.dept === dept);
+                const over3Cases = deptRecords.filter(r => r.lostTimeType === 'over3').length;
+                const under3Cases = deptRecords.filter(r => r.lostTimeType === 'under3').length;
+                const totalLostCases = over3Cases + under3Cases;
+                const totalEvents = deptRecords.length;
+
+                const qualified = over3Cases === 0;
+                let tier = 'DISQUALIFIED';
+                if (qualified && totalEvents === 0) {
+                    tier = 'GOLD';
+                } else if (qualified) {
+                    tier = 'SILVER';
+                }
+
+                return {
+                    dept,
+                    over3Cases,
+                    under3Cases,
+                    totalLostCases,
+                    totalEvents,
+                    qualified,
+                    tier
+                };
+            });
+
+            stats.sort((a, b) => {
+                if (a.qualified !== b.qualified) return a.qualified ? -1 : 1;
+                if (a.totalLostCases !== b.totalLostCases) return a.totalLostCases - b.totalLostCases;
+                if (a.totalEvents !== b.totalEvents) return a.totalEvents - b.totalEvents;
+                return a.dept.localeCompare(b.dept, 'th');
+            });
+
+            return stats;
+        }
+
+        function renderRankingView() {
+            const ranked = calculateDepartmentRankings();
+            const podiumContainer = document.getElementById('podium-container');
+            const tbody = document.getElementById('ranking-table-body');
+
+            document.getElementById('card-gold-label').innerText = awardConfig.goldTitle;
+            document.getElementById('card-silver-label').innerText = awardConfig.silverTitle;
+            document.getElementById('print-award-header').innerText = `${awardConfig.headerText} พ.ศ. ${currentYear}`;
+
+            const qualifiedList = ranked.filter(r => r.qualified);
+            if (qualifiedList.length === 0) {
+                podiumContainer.innerHTML = `
+                    <div class="col-span-full bg-slate-50 border border-slate-200 rounded-xl p-6 text-center text-slate-500 text-sm">
+                        ไม่มีแผนกที่ผ่านเกณฑ์รางวัลในปี พ.ศ. ${currentYear}
+                    </div>
+                `;
+            } else {
+                podiumContainer.innerHTML = qualifiedList.slice(0, 3).map((item, index) => {
+                    const rankNum = index + 1;
+                    const isGold = item.tier === 'GOLD';
+                    const badgeColor = rankNum === 1 ? 'bg-amber-400 text-slate-900' : (rankNum === 2 ? 'bg-slate-300 text-slate-800' : 'bg-amber-700 text-white');
+                    const borderStyle = isGold ? 'border-amber-300 bg-gradient-to-b from-amber-50/70 to-white' : 'border-slate-200 bg-slate-50/50';
+
+                    return `
+                        <div class="border-2 ${borderStyle} rounded-xl p-5 text-center relative shadow-xs">
+                            <span class="inline-flex items-center justify-center w-9 h-9 rounded-full ${badgeColor} font-bold text-sm shadow-sm mb-3">
+                                #${rankNum}
+                            </span>
+                            <h4 class="font-bold text-slate-800 text-base">${item.dept}</h4>
+                            <div class="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${isGold ? 'bg-amber-100 text-amber-800' : 'bg-slate-200 text-slate-700'}">
+                                <i class="fa-solid ${isGold ? 'fa-crown text-amber-500' : 'fa-medal text-slate-500'}"></i>
+                                <span>${isGold ? awardConfig.goldTitle : awardConfig.silverTitle}</span>
+                            </div>
+                            <div class="mt-4 pt-3 border-t border-slate-200/80 grid grid-cols-2 gap-2 text-xs">
+                                <div>
+                                    <span class="text-slate-400 block">หยุดงาน &gt; 3 วัน</span>
+                                    <span class="font-bold text-emerald-600 text-sm">0 ครั้ง</span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 block">อุบัติเหตุรวม</span>
+                                    <span class="font-bold text-slate-700 text-sm">${item.totalEvents} ครั้ง</span>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            tbody.innerHTML = ranked.map((item, idx) => {
+                let badgeHTML = '';
+                if (item.tier === 'GOLD') {
+                    badgeHTML = `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300"><i class="fa-solid fa-crown text-amber-500"></i> ${awardConfig.goldTitle} (0 ครั้ง)</span>`;
+                } else if (item.tier === 'SILVER') {
+                    badgeHTML = `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"><i class="fa-solid fa-medal text-emerald-500"></i> ${awardConfig.silverTitle}</span>`;
+                } else {
+                    badgeHTML = `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200"><i class="fa-solid fa-circle-xmark"></i> ไม่ผ่านเกณฑ์ (&gt;3 วัน)</span>`;
+                }
+
+                return `
+                    <tr class="${item.qualified ? 'bg-white' : 'bg-rose-50/30'} hover:bg-slate-50">
+                        <td class="px-4 py-3 text-center font-bold text-slate-700">${idx + 1}</td>
+                        <td class="px-4 py-3 font-semibold text-slate-800">${item.dept}</td>
+                        <td class="px-4 py-3 text-center font-bold ${item.over3Cases > 0 ? 'text-rose-600' : 'text-emerald-600'}">
+                            ${item.over3Cases} ครั้ง
+                        </td>
+                        <td class="px-4 py-3 text-center text-slate-700 font-medium">${item.totalLostCases} ครั้ง</td>
+                        <td class="px-4 py-3 text-center text-slate-700 font-medium">${item.totalEvents} ครั้ง</td>
+                        <td class="px-4 py-3 text-center">${badgeHTML}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // ==========================================
+        // SECTION 4: SYSTEM SETTINGS
+        // ==========================================
+        function populateYearDropdowns() {
+            const globalSelect = document.getElementById('global-year-select');
+            const modalSelect = document.getElementById('rec-year');
+            const sortedYears = [...availableYears].sort((a, b) => Number(b) - Number(a));
+            const optionsHTML = sortedYears.map(y => `<option value="${y}">${y}</option>`).join('');
+            globalSelect.innerHTML = optionsHTML;
+            globalSelect.value = currentYear;
+            if (modalSelect) modalSelect.innerHTML = optionsHTML;
+        }
+
+        function populateDepartmentDropdowns() {
+            const filterSelect = document.getElementById('filter-dept');
+            const modalSelect = document.getElementById('rec-dept');
+
+            const prevFilter = filterSelect.value;
+            filterSelect.innerHTML = `<option value="ALL">ทุกแผนก</option>` +
+                departments.map(d => `<option value="${d}">${d}</option>`).join('');
+            if (prevFilter && (prevFilter === 'ALL' || departments.includes(prevFilter))) {
+                filterSelect.value = prevFilter;
+            }
+            modalSelect.innerHTML = departments.map(d => `<option value="${d}">${d}</option>`).join('');
+        }
+
+        function populateLocationOptions() {
+            const datalist = document.getElementById('location-suggestions');
+            const presetSelect = document.getElementById('rec-loc-preset');
+            if (datalist) {
+                datalist.innerHTML = locations.map(loc => `<option value="${loc}">`).join('');
+            }
+            if (presetSelect) {
+                presetSelect.innerHTML = `<option value="">-- เลือกจากพื้นที่มาตรฐาน (${locations.length} แห่ง) --</option>` +
+                    locations.map(loc => `<option value="${loc}">${loc}</option>`).join('');
+            }
+        }
+
+        function renderSettingsViews() {
+            // 1. Years list
+            const yearList = document.getElementById('settings-year-list');
+            const sortedYears = [...availableYears].sort((a, b) => Number(b) - Number(a));
+            yearList.innerHTML = sortedYears.map(y => `
+                <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border ${y === currentYear ? 'bg-blue-600 text-white border-blue-600 font-bold' : 'bg-slate-50 text-slate-700 border-slate-200'} text-xs">
+                    <button type="button" onclick="handleYearChange('${y}')" class="hover:underline">พ.ศ. ${y}</button>
+                    ${availableYears.length > 1 ? `
+                        <button type="button" onclick="removeYear('${y}')" class="${y === currentYear ? 'text-blue-200 hover:text-white' : 'text-slate-400 hover:text-rose-600'} ml-1" title="ลบปี พ.ศ.">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    ` : ''}
+                </div>
+            `).join('');
+
+            // 3. Departments list
+            const deptList = document.getElementById('settings-dept-list');
+            deptList.innerHTML = departments.map((dept, index) => `
+                <li class="px-4 py-2.5 flex items-center justify-between text-xs sm:text-sm hover:bg-slate-50">
+                    <span class="font-medium text-slate-700">${index + 1}. ${dept}</span>
+                    <button type="button" onclick="removeDepartment('${dept.replace(/'/g, "\\'")}')" class="text-rose-500 hover:text-rose-700 text-xs font-medium px-2 py-1 rounded hover:bg-rose-50">
+                        <i class="fa-solid fa-trash-can mr-1"></i>ลบ
+                    </button>
+                </li>
+            `).join('');
+
+            // 4. Locations list
+            const locList = document.getElementById('settings-loc-list');
+            locList.innerHTML = locations.map((loc, index) => `
+                <li class="px-4 py-2.5 flex items-center justify-between text-xs sm:text-sm hover:bg-slate-50">
+                    <span class="font-medium text-slate-700">${index + 1}. ${loc}</span>
+                    <button type="button" onclick="removeLocation('${loc.replace(/'/g, "\\'")}')" class="text-rose-500 hover:text-rose-700 text-xs font-medium px-2 py-1 rounded hover:bg-rose-50">
+                        <i class="fa-solid fa-trash-can mr-1"></i>ลบ
+                    </button>
+                </li>
+            `).join('');
+        }
+
+        function loadAwardSettingsForm() {
+            const gEl = document.getElementById('set-gold-title');
+            const sEl = document.getElementById('set-silver-title');
+            const hEl = document.getElementById('set-cert-header');
+            if (document.activeElement !== gEl) gEl.value = awardConfig.goldTitle;
+            if (document.activeElement !== sEl) sEl.value = awardConfig.silverTitle;
+            if (document.activeElement !== hEl) hEl.value = awardConfig.headerText;
+        }
+
+        let awardAutoSaveTimer = null;
+        function debouncedAutoSaveAwards() {
+            clearTimeout(awardAutoSaveTimer);
+            awardAutoSaveTimer = setTimeout(async () => {
+                const goldVal = document.getElementById('set-gold-title').value.trim();
+                const silverVal = document.getElementById('set-silver-title').value.trim();
+                const headerVal = document.getElementById('set-cert-header').value.trim();
+
+                if (goldVal) awardConfig.goldTitle = goldVal;
+                if (silverVal) awardConfig.silverTitle = silverVal;
+                if (headerVal) awardConfig.headerText = headerVal;
+
+                updateYearLabels();
+                renderRankingView();
+                renderDashboardAwardHighlights();
+                await persistAllState();
+
+                const hint = document.getElementById('award-autosave-hint');
+                if (hint) {
+                    hint.classList.remove('opacity-0');
+                    setTimeout(() => hint.classList.add('opacity-0'), 2200);
+                }
+            }, 500);
+        }
+
+        async function saveAwardSettings(event) {
+            event.preventDefault();
+            clearTimeout(awardAutoSaveTimer);
+            const goldVal = document.getElementById('set-gold-title').value.trim();
+            const silverVal = document.getElementById('set-silver-title').value.trim();
+            const headerVal = document.getElementById('set-cert-header').value.trim();
+
+            if (goldVal) awardConfig.goldTitle = goldVal;
+            if (silverVal) awardConfig.silverTitle = silverVal;
+            if (headerVal) awardConfig.headerText = headerVal;
+
+            updateYearLabels();
+            renderRankingView();
+            renderDashboardAwardHighlights();
+            await persistAllState('บันทึกเกณฑ์และข้อความรางวัลเรียบร้อยแล้ว');
+        }
+
+        async function saveAllSettingsExplicit() {
+            clearTimeout(awardAutoSaveTimer);
+            const goldVal = document.getElementById('set-gold-title').value.trim();
+            const silverVal = document.getElementById('set-silver-title').value.trim();
+            const headerVal = document.getElementById('set-cert-header').value.trim();
+
+            if (goldVal) awardConfig.goldTitle = goldVal;
+            if (silverVal) awardConfig.silverTitle = silverVal;
+            if (headerVal) awardConfig.headerText = headerVal;
+
+            updateYearLabels();
+            updateAllViews();
+            await persistAllState('บันทึกการตั้งค่าทั้งหมดเรียบร้อยแล้ว');
+        }
+
+        async function addYear(event) {
+            event.preventDefault();
+            const input = document.getElementById('new-year-input');
+            const yr = String(input.value).trim();
+            if (!yr) return;
+            if (availableYears.includes(yr)) {
+                showToast('มีปี พ.ศ. นี้อยู่ในระบบแล้ว', true);
+                return;
+            }
+            availableYears.push(yr);
+            currentYear = yr;
+            input.value = '';
+            populateYearDropdowns();
+            updateYearLabels();
+            updateAllViews();
+            await persistAllState(`เพิ่มและบันทึกปี พ.ศ. ${yr} เรียบร้อยแล้ว`);
+        }
+
+        async function removeYear(yr) {
+            if (availableYears.length <= 1) {
+                showToast('ต้องมีปี พ.ศ. ในระบบอย่างน้อย 1 ปี', true);
+                return;
+            }
+            availableYears = availableYears.filter(y => y !== yr);
+            if (currentYear === yr) currentYear = availableYears[0];
+            populateYearDropdowns();
+            updateYearLabels();
+            updateAllViews();
+            await persistAllState(`ลบปี พ.ศ. ${yr} เรียบร้อยแล้ว`);
+        }
+
+        async function addDepartment(event) {
+            event.preventDefault();
+            const input = document.getElementById('new-dept-input');
+            const name = input.value.trim();
+            if (!name) return;
+            if (departments.includes(name)) {
+                showToast('มีชื่อแผนกนี้อยู่ในระบบแล้ว', true);
+                return;
+            }
+            departments.push(name);
+            input.value = '';
+            populateDepartmentDropdowns();
+            updateAllViews();
+            await persistAllState('เพิ่มและบันทึกแผนกใหม่เรียบร้อยแล้ว');
+        }
+
+        async function removeDepartment(deptName) {
+            if (departments.length <= 1) {
+                showToast('ต้องมีแผนกในระบบอย่างน้อย 1 แผนก', true);
+                return;
+            }
+            departments = departments.filter(d => d !== deptName);
+            populateDepartmentDropdowns();
+            updateAllViews();
+            await persistAllState('ลบรายชื่อแผนกเรียบร้อยแล้ว');
+        }
+
+        async function addLocation(event) {
+            event.preventDefault();
+            const input = document.getElementById('new-loc-input');
+            const locName = input.value.trim();
+            if (!locName) return;
+            if (locations.includes(locName)) {
+                showToast('มีชื่อพื้นที่นี้อยู่ในระบบแล้ว', true);
+                return;
+            }
+            locations.push(locName);
+            input.value = '';
+            populateLocationOptions();
+            renderSettingsViews();
+            await persistAllState('เพิ่มและบันทึกพื้นที่มาตรฐานเรียบร้อยแล้ว');
+        }
+
+        async function removeLocation(locName) {
+            locations = locations.filter(l => l !== locName);
+            populateLocationOptions();
+            renderSettingsViews();
+            await persistAllState('ลบรายชื่อพื้นที่เรียบร้อยแล้ว');
+        }
+
+        // --- BACKUP & RESTORE ---
+        function exportBackupJSON() {
+            const payload = getCurrentStateSnapshot();
+            payload.exportedAt = new Date().toISOString();
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Safety_Backup_${currentYear}_${new Date().toISOString().slice(0, 10)}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            showToast('สำรองข้อมูลเป็นไฟล์ JSON เรียบร้อยแล้ว');
+        }
+
+        function importBackupJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = async function(e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (!Array.isArray(data.records) || !Array.isArray(data.departments)) {
+                        throw new Error('Invalid format');
+                    }
+                    applyLoadedState(data);
+                    populateYearDropdowns();
+                    populateDepartmentDropdowns();
+                    populateLocationOptions();
+                    loadAwardSettingsForm();
+                    updateYearLabels();
+                    updateAllViews();
+                    await persistAllState('นำเข้าข้อมูลจากไฟล์ JSON เรียบร้อยแล้ว');
+                } catch (err) {
+                    showToast('ไม่สามารถนำเข้าไฟล์ได้: รูปแบบไฟล์ไม่ถูกต้อง', true);
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        // --- TOAST HELPER ---
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById('toast-message');
+            const icon = document.getElementById('toast-icon');
+            const text = document.getElementById('toast-text');
+
+            text.innerText = msg;
+            icon.className = isError
+                ? 'fa-solid fa-circle-exclamation text-rose-400'
+                : 'fa-solid fa-circle-check text-emerald-400';
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        // Start App on Window Load
+        window.addEventListener('load', () => {
+            initializeStorageAndApp();
+        });
+    </script>
+</body>
+</html>
